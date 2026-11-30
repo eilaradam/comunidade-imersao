@@ -59,10 +59,24 @@ Deno.serve(async (req) => {
   if (!email) { await registrar('ignorado: sem e-mail'); return new Response('ok'); }
   if (!aprovou && !removeu) { await registrar(`ignorado: "${evento || status}" não mexe em acesso`); return new Response('ok'); }
 
-  // Quais módulos da Central esse produto da Kiwify libera?
-  const { data: prods } = await db.from('produtos').select('id').contains('kiwify_product_ids', [produtoKiw]);
-  const ids = (prods || []).map((p) => p.id);
-  if (!ids.length) { await registrar(`produto da Kiwify ainda não ligado a nenhum módulo (${produtoNome || produtoKiw})`); return new Response('ok'); }
+  // Quais módulos da Central esse produto libera? (pelo ID da Kiwify ou pelo nome exato do produto)
+  const { data: porId } = produtoKiw ? await db.from('produtos').select('id').contains('kiwify_product_ids', [produtoKiw]) : { data: [] };
+  const { data: porNome } = produtoNome ? await db.from('produtos').select('id').contains('nomes_externos', [produtoNome]) : { data: [] };
+  const ids = [...new Set([...(porId || []), ...(porNome || [])].map((p) => p.id))];
+
+  // Toda venda entra no histórico (o admin vê tudo, mesmo produto ainda não ligado)
+  const pedido = String(dados.order_id || dados.order_ref || dados.id || '').trim();
+  const centavos = Number(dados?.Commissions?.charge_amount ?? dados?.Commissions?.product_base_price ?? NaN);
+  if (pedido) {
+    await db.from('vendas').upsert({
+      plataforma: 'kiwify', venda_id: pedido, data: new Date().toISOString(), email,
+      produto_nome: produtoNome || produtoKiw, produto_id: ids[0] || null,
+      status: evento || status, pago: aprovou, valor: Number.isFinite(centavos) ? centavos / 100 : null,
+    }, { onConflict: 'plataforma,venda_id' });
+  }
+  if (nome) await db.from('pessoas').upsert({ email, nome, origem: 'kiwify' }, { onConflict: 'email', ignoreDuplicates: true });
+
+  if (!ids.length) { await registrar(`produto ainda não ligado a nenhum módulo (${produtoNome || produtoKiw})`); return new Response('ok'); }
 
   if (aprovou) {
     const { error } = await db.from('acessos').upsert(ids.map((id) => ({ email, produto_id: id, origem: 'kiwify', ativo: true })), { onConflict: 'email,produto_id' });
