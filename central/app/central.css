@@ -47,3 +47,25 @@ a.mod { color: inherit; text-decoration: none; }
 .ponte-acao b { font-family: 'Poppins'; font-size: 22px; color: #fff; }
 .ponte-acao small { color: var(--texto2); text-transform: none; letter-spacing: 0; font-weight: 500; }
 @media (max-width: 760px) { .ponte { flex-wrap: wrap; } .ponte img { width: 64px; height: 64px; } .ponte-acao { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; } }
+/* Galeria de modelos de portfólio (v6) */
+.grade-modelos { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.modelo-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.trilho .modelo-card { width: 250px; flex: none; }
+.modelo-capa { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; background: #000; }
+.modelo-capa img { width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform .5s; }
+.modelo-capa span { position: absolute; left: 10px; bottom: 10px; background: rgba(9,9,11,.78); color: #fff; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 99px; opacity: 0; transition: opacity .25s; }
+.modelo-capa:hover img { transform: scale(1.04); }
+.modelo-capa:hover span { opacity: 1; }
+.modelo-info { padding: 14px 16px 16px; display: flex; flex-direction: column; flex: 1; }
+.modelo-info h3 { margin-top: 8px; font-size: 16px; }
+.modelo-info p { font-size: 13px; color: var(--texto2); margin-top: 4px; }
+.modelo-info .pe { margin-top: auto; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.modelo-info .pv-ver { color: var(--terra); font-size: 13px; font-weight: 600; }
+.grupos-m { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.grupos-m button { padding: 7px 14px; border-radius: 99px; background: var(--sup); border: 1px solid var(--linha); color: var(--texto2); font-size: 13px; }
+.grupos-m button.on { background: var(--terra); border-color: var(--terra); color: #fff; font-weight: 600; }
+@media (hover: none) { .modelo-capa span { opacity: 1; } }
+.modelo-info .pv-ver { white-space: nowrap; }
+.trilho .modelo-card { width: 270px; }
+.travado-m .modelo-capa img { filter: grayscale(1); }
+.travado-m .modelo-capa:hover img { filter: none; }

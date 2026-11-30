@@ -368,8 +368,8 @@
     <div class="card" style="margin-top:20px;max-width:640px"><h3>Fale com o suporte</h3><p>Mande o e-mail da compra e o print do comprovante. A gente libera o mais rápido possível.</p>
       <a class="btn btn-terra btn-p" style="margin-top:14px" href="https://instagram.com/eilaradam" target="_blank" rel="noopener">Chamar no Instagram</a></div></div>`;
   /* ── PROMPTS ──────────────────────────────────────────────────── */
-  const CATS = { todos: 'Todos', portfolio: 'Portfólio', edicao: 'Edição de vídeo', roteiro: 'Roteiro', direct: 'Direct', prospeccao: 'Prospecção', conteudo: 'Conteúdo', manager: 'Manager', outro: 'Outros' };
-  const PR = { lista: null, textos: {}, cat: 'todos', busca: '', so: '' };
+  const CATS = { todos: 'Todos', modelos: '🎨 Modelos de portfólio', portfolio: 'Portfólio', edicao: 'Edição de vídeo', roteiro: 'Roteiro', direct: 'Direct', prospeccao: 'Prospecção', conteudo: 'Conteúdo', manager: 'Manager', outro: 'Outros' };
+  const PR = { lista: null, textos: {}, cat: 'todos', busca: '', so: '', grupo: '' };
   async function carregarPrompts() {
     const [v, t] = await Promise.all([
       sb.from('prompts').select('*').order('ordem').order('criado_em'),
@@ -390,19 +390,34 @@
       <div class="pe">${ok ? `<button class="pv-ver" data-ver-prompt="${x.id}">ver inteiro</button><button class="btn btn-fantasma btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar</button>` : `<span></span><button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
       ${S.admin ? `<div class="pe" style="margin-top:6px;justify-content:flex-end;gap:12px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div>`;
   }
+  function cardModelo(x) {
+    const ok = promptLivre(x);
+    return `<div class="card modelo-card ${ok ? '' : 'travado-m'}">
+      <a class="modelo-capa" href="${esc(x.demo_url || '#')}" target="_blank" rel="noopener"><img src="${esc(x.capa_url)}" alt="${esc(x.titulo)}" loading="lazy"><span>Ver ao vivo ↗</span></a>
+      <div class="modelo-info"><div style="display:flex;gap:6px;flex-wrap:wrap">${x.grupo ? `<span class="chip chip-lock">${esc(x.grupo)}</span>` : ''}${!ok ? '<span class="chip chip-lock">🔒 Portfólio</span>' : ''}${!x.publicado ? '<span class="chip chip-breve">rascunho</span>' : ''}</div>
+        <h3>${esc(x.titulo)}</h3>${x.descricao ? `<p>${esc(x.descricao)}</p>` : ''}
+        <div class="pe">${ok ? `<a class="pv-ver" href="${esc(x.demo_url || '#')}" target="_blank" rel="noopener">ver o site</a><button class="btn btn-terra btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar prompt</button>` : `<a class="pv-ver" href="${esc(x.demo_url || '#')}" target="_blank" rel="noopener">ver o site</a><button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
+        ${S.admin ? `<div style="text-align:right;margin-top:6px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div></div>`;
+  }
   function pgPrompts() {
     if (!PR.lista) { carregarPrompts().then(() => render(false)); return '<div class="pagina"><h1 class="titulo-pag">Prompts</h1><p class="sub-pag">Carregando…</p></div>'; }
     const q = PR.busca.toLowerCase();
     const usadas = new Set(PR.lista.map(x => x.categoria));
     const abas = Object.entries(CATS).filter(([k]) => k === 'todos' || usadas.has(k));
-    const lista = PR.lista.filter(x => (PR.cat === 'todos' || x.categoria === PR.cat) && (!PR.so || (PR.so === 'meus' ? promptLivre(x) : !promptLivre(x))) && (!q || (x.titulo + ' ' + (x.descricao || '') + ' ' + (PR.textos[x.id] || '')).toLowerCase().includes(q)));
+    const grupos = PR.cat === 'modelos' ? [...new Set(PR.lista.filter(x => x.categoria === 'modelos' && x.grupo).map(x => x.grupo))] : [];
+    const lista = PR.lista.filter(x => (PR.cat === 'todos' || x.categoria === PR.cat) && (!PR.grupo || PR.cat !== 'modelos' || x.grupo === PR.grupo) && (!PR.so || (PR.so === 'meus' ? promptLivre(x) : !promptLivre(x))) && (!q || (x.titulo + ' ' + (x.descricao || '') + ' ' + (PR.textos[x.id] || '')).toLowerCase().includes(q)));
     const livres = PR.lista.filter(promptLivre).length;
     return `<div class="pagina"><h1 class="titulo-pag">Prompts</h1><p class="sub-pag">Copie, cole no Claude (ou na IA que você usa) e troque o que estiver entre [colchetes]. ${livres} de ${PR.lista.length} liberados pra você.</p>
       ${PR.erro ? `<div class="aviso-trava"><span>${/prompts/.test(PR.erro) && /exist|find|schema/i.test(PR.erro) ? 'A biblioteca de prompts ainda está sendo instalada.' : 'Erro: ' + esc(PR.erro)}</span></div>` : ''}
       <div class="abas-prompt">${abas.map(([k, t]) => `<button data-cat-p="${k}" class="${PR.cat === k ? 'on' : ''}">${t}</button>`).join('')}${S.admin ? `<button class="enviar" data-novo-p>+ Novo prompt</button>` : ''}</div>
       <div class="adm-filtros" style="margin-top:16px"><input class="adm-busca" id="buscaP" placeholder="Buscar prompt (ex.: portfólio, legenda, gancho)" value="${esc(PR.busca)}">
         <select id="soP"><option value="">Todos</option><option value="meus" ${PR.so === 'meus' ? 'selected' : ''}>Só os liberados pra mim</option><option value="travados" ${PR.so === 'travados' ? 'selected' : ''}>Só os bloqueados</option></select><small>${lista.length} prompt(s)</small></div>
-      ${PR.lista.length ? `<div class="grade">${lista.map(cardPromptReal).join('')}</div>` : '<div class="card" style="margin-top:20px;text-align:center;padding:40px"><h3>Os prompts estão chegando</h3><p>Em breve todos os prompts das aulas ficam aqui, prontos pra copiar.</p></div>'}</div>`;
+      ${grupos.length ? `<div class="grupos-m">${['', ...grupos].map(g => `<button data-grupo-m="${esc(g)}" class="${PR.grupo === g ? 'on' : ''}">${g ? esc(g) : 'Todos os estilos'}</button>`).join('')}</div>` : ''}
+      ${PR.cat === 'modelos' ? '<p class="sub-pag" style="margin-top:10px">Clique na capa pra ver o site funcionando. Escolheu? Copie o prompt e cole no Claude Code: ele monta o seu portfólio nesse estilo, com os seus dados.</p>' : ''}
+      ${PR.lista.length ? (() => { const mod = lista.filter(x => x.capa_url), resto = lista.filter(x => !x.capa_url);
+        return (PR.cat === 'todos' && mod.length ? `<div class="secao-cab" style="margin-top:22px"><div><h2>🎨 Modelos de portfólio</h2><div class="meta">${mod.length} estilos pra escolher</div></div><button class="ver-tudo" data-cat-p="modelos">Ver todos ${ic('proxima', 'width="14"')}</button></div><div class="trilho">${mod.slice(0, 8).map(cardModelo).join('')}</div>` : '')
+          + (PR.cat !== 'todos' && mod.length ? `<div class="grade grade-modelos">${mod.map(cardModelo).join('')}</div>` : '')
+          + (resto.length ? `${PR.cat === 'todos' && mod.length ? '<div class="secao-cab" style="margin-top:30px"><div><h2>Prompts</h2></div></div>' : ''}<div class="grade">${resto.map(cardPromptReal).join('')}</div>` : ''); })() : '<div class="card" style="margin-top:20px;text-align:center;padding:40px"><h3>Os prompts estão chegando</h3><p>Em breve todos os prompts das aulas ficam aqui, prontos pra copiar.</p></div>'}</div>`;
   }
   function verPrompt(id) {
     const x = PR.lista.find(p => p.id === id); if (!x) return;
@@ -424,6 +439,9 @@
       <div style="display:flex;gap:10px;flex-wrap:wrap"><label class="campo" style="flex:1"><span>Categoria</span><select id="pCat">${Object.entries(CATS).filter(([k]) => k !== 'todos').map(([k, t]) => `<option value="${k}" ${x.categoria === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="campo" style="flex:1"><span>Quem vê o texto</span><select id="pProd"><option value="">Grátis (qualquer conta)</option>${S.produtos.filter(p => p.id !== 'gratis').map(p => `<option value="${p.id}" ${x.produto_id === p.id ? 'selected' : ''}>Só quem tem ${esc(p.nome)}</option>`).join('')}</select></label>
         <label class="campo" style="width:130px"><span>Ferramenta</span><input id="pFer" value="${esc(x.ferramenta || '')}"></label></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><label class="campo" style="flex:2"><span>Imagem de capa (só pra modelo)</span><input id="pCapa" value="${esc(x.capa_url || '')}" placeholder="https://…jpg"></label>
+        <label class="campo" style="flex:2"><span>Link do site ao vivo</span><input id="pDemo" value="${esc(x.demo_url || '')}" placeholder="https://…"></label>
+        <label class="campo" style="flex:1"><span>Estilo</span><input id="pGrupo" value="${esc(x.grupo || '')}" placeholder="Colorido"></label></div>
       <label class="campo"><span>Texto do prompt</span><textarea id="pTxt" class="notas" style="min-height:220px">${esc(PR.textos[id] || '')}</textarea></label>
       <label class="so-contas" style="margin-top:8px"><input type="checkbox" id="pPub" ${x.publicado ? 'checked' : ''}> publicado (as alunas veem)</label>
       <div class="acoes"><button class="btn btn-terra" data-salvar-p="${id || ''}">Salvar</button>${id ? `<button class="btn btn-fantasma" data-apagar-p="${id}">Apagar</button>` : ''}<button class="btn btn-fantasma" data-fechar>Cancelar</button></div></div></div>`;
@@ -432,7 +450,7 @@
   }
   async function salvarPrompt(id) {
     const g = k => document.getElementById(k);
-    const linha = { titulo: g('pTit').value.trim(), descricao: g('pDesc').value.trim() || null, categoria: g('pCat').value, produto_id: g('pProd').value || null, ferramenta: g('pFer').value.trim() || null, publicado: g('pPub').checked };
+    const linha = { titulo: g('pTit').value.trim(), descricao: g('pDesc').value.trim() || null, categoria: g('pCat').value, produto_id: g('pProd').value || null, ferramenta: g('pFer').value.trim() || null, publicado: g('pPub').checked, capa_url: g('pCapa').value.trim() || null, demo_url: g('pDemo').value.trim() || null, grupo: g('pGrupo').value.trim() || null };
     const texto = g('pTxt').value.trim();
     if (!linha.titulo || !texto) { toast('Preencha o título e o texto'); return; }
     const r = id ? await sb.from('prompts').update(linha).eq('id', id).select().single() : await sb.from('prompts').insert(linha).select().single();
@@ -577,7 +595,8 @@
     if ((el = q('[data-copiar-prompt]'))) { navigator.clipboard?.writeText(document.getElementById('materiais').dataset.prompt || ''); toast('Prompt copiado! Cola no Claude.'); return; }
     if ((el = q('[data-copiar-p]'))) { navigator.clipboard?.writeText(PR.textos[el.dataset.copiarP] || ''); toast('Prompt copiado! Cola no Claude.'); return; }
     if ((el = q('[data-ver-prompt]'))) { verPrompt(el.dataset.verPrompt); return; }
-    if ((el = q('[data-cat-p]'))) { PR.cat = el.dataset.catP; render(false); return; }
+    if ((el = q('[data-cat-p]'))) { PR.cat = el.dataset.catP; PR.grupo = ''; render(false); return; }
+    if ((el = q('[data-grupo-m]'))) { PR.grupo = el.dataset.grupoM; render(false); return; }
     if ((el = q('[data-novo-p]'))) { editarPrompt(null); return; }
     if ((el = q('[data-editar-p]'))) { editarPrompt(el.dataset.editarP); return; }
     if ((el = q('[data-salvar-p]'))) { el.disabled = true; await salvarPrompt(el.dataset.salvarP || null); el.disabled = false; return; }
