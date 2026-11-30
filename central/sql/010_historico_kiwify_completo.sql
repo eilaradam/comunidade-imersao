@@ -1,0 +1,9 @@
+-- CENTRAL DA LARA · 010 (aplicado em 30/11/2026): histórico completo da Kiwify (exportação de 373 vendas, 277 pagas)
+-- Processo: o CSV da Kiwify vira uma tabela temporária vendas_staging (subida pelo Table Editor), e depois roda:
+--  1) vendas do webhook: troca order_id (uuid) pelo order_ref (código curto da Kiwify) pra não duplicar
+--  2) upsert em vendas (pagas e não pagas)
+--  3) nome e @ em pessoas
+--  4) acessos 'kiwify' pra quem pagou (produto ligado)
+--  5) reembolso sem nova compra → tira acesso kiwify/legado (nunca o manual)
+--  6) drop table vendas_staging
+-- Resultado: 277 vendas Kiwify pagas (bate com a Kiwify), 133 em novembro, 325 alunas com acesso, 101 na Edição.

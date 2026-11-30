@@ -22,7 +22,7 @@ def data(s):
     return None
 MAPA = {'Imersão | Portfolio Claude': 'portfolio', 'Turma 2 | Imersão Claude': 'portfolio', 'Portfólio de Impacto para UGCs': 'portfolio',
         'Imersão Black Friday UGC | Camila Bertolin e Lara Dan': 'portfolio', 'Combo Black Friday | Camila Bertolin e Lara Dam': 'portfolio',
-        'Automação Instagram | Claude': 'direct', 'Manager Club': 'manager'}
+        'Automação Instagram | Claude': 'direct', 'Manager Club': 'manager', 'Turma 05 | Edição com Claude': 'edicao'}
 PAGO = {'paid', 'Completo', 'Aprovado', 'Atrasado'}
 vendas, pessoas = {}, {}
 for f in glob.glob(os.path.join(pasta, 'sales_*.csv')):

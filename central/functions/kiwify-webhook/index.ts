@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
   const ids = [...new Set([...(porId || []), ...(porNome || [])].map((p) => p.id))];
 
   // Toda venda entra no histórico (o admin vê tudo, mesmo produto ainda não ligado)
-  const pedido = String(dados.order_id || dados.order_ref || dados.id || '').trim();
+  const pedido = String(dados.order_ref || dados.order_id || dados.id || '').trim(); // order_ref = o código curto que aparece na Kiwify
   const centavos = Number(dados?.Commissions?.charge_amount ?? dados?.Commissions?.product_base_price ?? NaN);
   if (pedido) {
     await db.from('vendas').upsert({
