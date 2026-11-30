@@ -69,6 +69,8 @@
   const feitasDe = p => listaAulas(p).filter(a => S.prog[a.id]?.concluida).length;
   const pct = p => totalAulas(p) ? Math.round(feitasDe(p) / totalAulas(p) * 100) : 0;
   const pctMod = m => m.aulas.length ? Math.round(m.aulas.filter(a => S.prog[a.id]?.concluida).length / m.aulas.length * 100) : 0;
+  const ehAluna = () => [...S.acessos].some(id => id !== 'gratis');
+  const oferta = p => (ehAluna() && p.preco_aluna && p.checkout_aluna_url) ? { preco: p.preco_aluna, url: p.checkout_aluna_url, aluna: true } : { preco: p.preco, url: p.checkout_url, aluna: false };
   const nomeAluna = () => (S.user?.user_metadata?.nome || S.user?.email?.split('@')[0] || '').replace(/^./, c => c.toUpperCase());
 
   async function carregar() {
@@ -156,7 +158,7 @@
   const painelVenda = p => `<div class="painel-venda"><div class="lock">${cadeadoSvg}</div>
       <small class="pv-eyebrow">${esc(p.selo || '')} · ${totalAulas(p)} aulas</small>
       <ul>${(p.aprende || []).slice(0, 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <div class="pv-preco"><b>${brl(p.preco)}</b><small>acesso liberado na hora</small></div>
+      <div class="pv-preco">${oferta(p).aluna ? `<small style="text-decoration:line-through">${brl(p.preco)}</small>` : ''}<b>${brl(oferta(p).preco)}</b><small>${oferta(p).aluna ? 'seu preço de aluna' : 'acesso liberado na hora'}</small></div>
       <button class="btn btn-terra" data-desbloquear="${p.id}">${ic('zap')} Desbloquear</button>
       <button class="pv-ver" data-desbloquear="${p.id}">ver as ${totalAulas(p)} aulas</button></div>`;
   function secaoProduto(p) {
@@ -197,7 +199,7 @@
     vendaveis.filter(p => p.banner_url).sort((a, b) => (S.acessos.has(b.id) ? 1 : 0) - (S.acessos.has(a.id) ? 1 : 0)).forEach(p => {
       const tem = temAcesso(p.id), c = cont.find(a => a.prod.id === p.id);
       const acao = tem ? `<a class="btn btn-creme" href="${c ? '#/aula/' + c.id : '#/produto/' + p.id}">${ic('play', 'fill="currentColor" stroke="none"')} ${c ? 'Continuar: ' + esc(c.titulo) : 'Assistir'}</a>`
-        : p.status === 'em-breve' ? `<button class="btn btn-creme" data-desbloquear="${p.id}">Saber mais</button>` : `<button class="btn btn-terra" data-desbloquear="${p.id}">🔒 Desbloquear por ${brl(p.preco)}</button>`;
+        : p.status === 'em-breve' ? `<button class="btn btn-creme" data-desbloquear="${p.id}">Saber mais</button>` : `<button class="btn btn-terra" data-desbloquear="${p.id}">🔒 Desbloquear por ${brl(oferta(p).preco)}</button>`;
       slides.push(`<div class="slide"><img src="${esc(p.banner_url)}" alt="${esc(p.nome)}"><div class="slide-acao">${tem && totalAulas(p) ? `<span class="chip chip-ok">${pct(p)}% concluído</span>` : ''}${acao}</div></div>`);
     });
     const carrossel = `<div class="carrossel" id="carrossel"><div class="slides">${slides.join('')}</div>
@@ -291,7 +293,7 @@
         return `<div class="card prod-card ${tem ? 'tem' : ''}"><div class="mini"><img src="${esc(p.capa_url)}" alt="">${estrela()}</div>
           <div><span class="chip ${tem ? 'chip-ok' : breve ? 'chip-breve' : 'chip-lock'}">${tem ? 'Liberado' : breve ? 'Em breve' : esc(p.selo || '')}</span>
           <h3 style="margin-top:8px">${esc(p.nome)}</h3><p>${esc(p.descricao || '')}</p>
-          <div class="pe">${tem ? `<a class="btn btn-creme btn-p" href="#/produto/${p.id}">Acessar</a>` : breve ? '<small style="color:var(--texto2)">em breve</small>' : `<b class="poppins" style="font-size:18px;color:var(--creme-titulo)">${brl(p.preco)}</b><button class="btn btn-terra btn-p" data-desbloquear="${p.id}">Desbloquear</button>`}</div></div></div>`;
+          <div class="pe">${tem ? `<a class="btn btn-creme btn-p" href="#/produto/${p.id}">Acessar</a>` : breve ? '<small style="color:var(--texto2)">em breve</small>' : `<b class="poppins" style="font-size:18px;color:var(--creme-titulo)">${brl(oferta(p).preco)}</b><button class="btn btn-terra btn-p" data-desbloquear="${p.id}">Desbloquear</button>`}</div></div></div>`;
       }).join('')}</div></div>`;
   }
   function pgPerfil() {
@@ -313,7 +315,7 @@
   function abrirModal(id) {
     const p = produto(id); if (!p) return;
     document.querySelectorAll('.veu').forEach(v => v.remove());
-    const breve = p.status === 'em-breve', aulas = listaAulas(p);
+    const breve = p.status === 'em-breve', aulas = listaAulas(p), of = oferta(p);
     const v = document.createElement('div'); v.className = 'veu';
     v.innerHTML = `<div class="modal" role="dialog"><div class="lado"><img src="${esc(p.capa_url)}" alt="">${estrela()}<h3>${esc(p.nome)}</h3></div>
       <div class="corpo"><button class="fechar" data-fechar>✕</button>
@@ -321,8 +323,8 @@
         <p style="color:var(--texto2);margin-top:12px">${esc(p.descricao || '')}</p>
         ${(p.aprende || []).length ? `<h4>O que você aprende</h4><ul class="lista">${p.aprende.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${aulas.length ? `<h4>${aulas.length} aulas · com ${esc(p.professora)}</h4><div class="aulas-prev">${aulas.map(a => `<div><span>${esc(a.titulo)}</span><span>${dur(a.duracao_seg)}</span></div>`).join('')}</div>` : ''}
-        ${breve ? '' : `<div class="valor"><b>${brl(p.preco)}</b><small>ou parcelado no cartão</small></div>`}
-        <div class="acoes">${breve ? '' : p.checkout_url ? `<a class="btn btn-terra" href="${esc(p.checkout_url)}" target="_blank" rel="noopener">${ic('zap')} Comprar e desbloquear</a>` : `<button class="btn btn-terra" disabled title="Link de compra ainda não cadastrado">${ic('zap')} Link de compra em breve</button>`}<button class="btn btn-fantasma" data-fechar>Agora não</button></div>
+        ${breve ? '' : `<div class="valor">${of.aluna ? `<small style="text-decoration:line-through;font-size:16px">${brl(p.preco)}</small>` : ''}<b>${brl(of.preco)}</b><small>${of.aluna ? '30% OFF por você já ser aluna' : 'ou parcelado no cartão'}</small></div>`}
+        <div class="acoes">${breve ? '' : of.url ? `<a class="btn btn-terra" href="${esc(of.url)}" target="_blank" rel="noopener">${ic('zap')} Comprar e desbloquear</a>` : `<button class="btn btn-terra" disabled title="Link de compra ainda não cadastrado">${ic('zap')} Link de compra em breve</button>`}<button class="btn btn-fantasma" data-fechar>Agora não</button></div>
         <p class="nota">Compre com o mesmo e-mail desta conta (${esc(S.user.email)}). Pagamento seguro pela Kiwify; liberou, aparece colorido aqui.</p>
       </div></div>`;
     document.body.appendChild(v);
