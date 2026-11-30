@@ -13,7 +13,7 @@ insert into produtos (id, nome, selo, descricao, professora, status, capa_url, o
 on conflict (id) do nothing;
 insert into modulos (produto_id, titulo, foto_url, ordem)
 select 'turma', t.titulo, t.foto, t.ordem from (values
-  ('Vitória · Canvas de UGC', 'img/cara-01.webp', 0),
+  ('Vitória · UGC Canvas', 'img/cara-01.webp', 0),
   ('Ryan · TikTok Shop: plataforma e admin', 'img/cara-03.webp', 1),
   ('Luana · Tráfego pago', 'img/cara-05.webp', 2),
   ('Nayara · Grupo de WhatsApp de afiliado', 'img/cara-07.webp', 3),
