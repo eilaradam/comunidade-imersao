@@ -71,7 +71,7 @@
   const pctMod = m => m.aulas.length ? Math.round(m.aulas.filter(a => S.prog[a.id]?.concluida).length / m.aulas.length * 100) : 0;
   const ehAluna = () => [...S.acessos].some(id => id !== 'gratis');
   const oferta = p => (ehAluna() && p.preco_aluna && p.checkout_aluna_url) ? { preco: p.preco_aluna, url: p.checkout_aluna_url, aluna: true } : { preco: p.preco, url: p.checkout_url, aluna: false };
-  const nomeAluna = () => (S.user?.user_metadata?.nome || S.user?.email?.split('@')[0] || '').replace(/^./, c => c.toUpperCase());
+  const nomeAluna = () => (S.user?.user_metadata?.nome || S.user?.email?.split('@')[0] || '').split(' ')[0].replace(/^./, c => c.toUpperCase());
 
   async function carregar() {
     const uid = S.user.id, email = (S.user.email || '').toLowerCase();
@@ -94,31 +94,80 @@
     S.notas = Object.fromEntries((an.data || []).map(x => [x.aula_id, x.texto]));
     S.favs = new Set((fv.data || []).map(x => x.aula_id));
     S.pronto = true;
+    const meta = S.user.user_metadata || {};
+    sb.from('perfis').upsert({ user_id: uid, nome: meta.nome || null, arroba: meta.instagram || null, origem: 'cadastro' }, { onConflict: 'user_id', ignoreDuplicates: true }).then(() => {});
   }
 
-  /* ── LOGIN ────────────────────────────────────────────────────── */
-  function telaLogin(msg = '') {
+  /* ── ENTRADA: criar conta / entrar / esqueci a senha ──────────── */
+  const ERROS = [
+    [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
+    [/email not confirmed/i, 'Falta confirmar o seu e-mail: abra o e-mail que mandamos e clique no link.'],
+    [/already registered|already been registered|user already exists/i, 'Já existe uma conta com esse e-mail. Clique em "Entrar" (ou em "Esqueci minha senha").'],
+    [/password should be at least|weak password/i, 'A senha precisa ter pelo menos 6 caracteres.'],
+    [/rate limit|too many/i, 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.'],
+    [/invalid email|unable to validate email/i, 'Confira o e-mail digitado.'],
+  ];
+  const traduz = m => (ERROS.find(([r]) => r.test(m || '')) || [, m])[1];
+  let modoEntrada = 'criar';
+  function telaLogin(msg = '', tipo = '') {
     document.body.classList.add('tela-cheia');
     document.getElementById('menu').innerHTML = '';
+    const aba = (k, t) => `<button type="button" data-modo="${k}" class="${modoEntrada === k ? 'on' : ''}">${t}</button>`;
+    const campos = {
+      criar: `<label class="campo"><span>Seu nome</span><input id="cNome" required autocomplete="name" placeholder="Como você quer ser chamada"></label>
+        <label class="campo"><span>Seu e-mail</span><input id="cEmail" type="email" required autocomplete="email" placeholder="o mesmo da sua compra, se já comprou"></label>
+        <label class="campo"><span>Seu @ do Instagram</span><input id="cIg" autocomplete="off" placeholder="@seuperfil"></label>
+        <label class="campo"><span>Crie uma senha</span><input id="cSenha" type="password" required minlength="6" autocomplete="new-password" placeholder="mínimo 6 caracteres"></label>
+        <button class="btn btn-terra cad-bt" type="submit">Criar minha conta grátis</button>`,
+      entrar: `<label class="campo"><span>Seu e-mail</span><input id="cEmail" type="email" required autocomplete="email"></label>
+        <label class="campo"><span>Sua senha</span><input id="cSenha" type="password" required autocomplete="current-password"></label>
+        <button class="btn btn-terra cad-bt" type="submit">Entrar</button>
+        <button type="button" class="link-esqueci" data-modo="esqueci">Esqueci minha senha</button>`,
+      esqueci: `<label class="campo"><span>Seu e-mail</span><input id="cEmail" type="email" required autocomplete="email"></label>
+        <button class="btn btn-terra cad-bt" type="submit">Receber link pra criar nova senha</button>`,
+      novaSenha: `<label class="campo"><span>Nova senha</span><input id="cSenha" type="password" required minlength="6" autocomplete="new-password" placeholder="mínimo 6 caracteres"></label>
+        <button class="btn btn-terra cad-bt" type="submit">Salvar nova senha</button>`,
+    };
+    const titulo = { criar: 'Crie sua conta na Central.', entrar: 'Que bom te ver de volta.', esqueci: 'Vamos criar uma senha nova.', novaSenha: 'Escolha sua nova senha.' }[modoEntrada];
+    const texto = { criar: 'É grátis. Se você já comprou algum módulo, use o mesmo e-mail da compra: ele aparece liberado na hora.', entrar: 'Entre com o e-mail e a senha da sua conta.', esqueci: 'Digite o e-mail da sua conta. Mandamos um link pra você criar uma senha nova.', novaSenha: 'Depois de salvar, você já entra na Central.' }[modoEntrada];
     document.getElementById('app').innerHTML = `<div class="cadastro"><div class="cad-foto"><img src="img/lara-banner.png" alt="Lara Dam">${estrela()}${faixas(2)}</div>
-      <div class="cad-form"><span class="chip chip-terra">Central da Lara</span><h1>Entre com o seu e-mail.</h1>
-        <p>Use o mesmo e-mail da sua compra. A gente te manda um link de acesso, sem senha.</p>
-        <form id="formLogin"><label class="campo"><span>Seu e-mail</span><input id="email" type="email" required autocomplete="email" placeholder="voce@email.com"></label>
-        <button class="btn btn-terra cad-bt" type="submit">Receber link de acesso</button></form>
-        <small class="cad-nota" id="msgLogin">${esc(msg)}</small>
-        <div class="cad-ganha"><span>✓ Seus módulos</span><span>✓ Aulas gratuitas</span><span>✓ Progresso salvo</span></div>
+      <div class="cad-form"><span class="chip chip-terra">Central da Lara</span>
+        ${modoEntrada !== 'novaSenha' ? `<div class="abas-entrada">${aba('criar', 'Criar conta')}${aba('entrar', 'Entrar')}</div>` : ''}
+        <h1>${titulo}</h1><p>${texto}</p>
+        <form id="formEntrada" ${tipo === 'ok' ? 'hidden' : ''}>${campos[modoEntrada]}</form>
+        <div class="cad-nota msg-${tipo}" id="msgLogin">${msg}</div>
+        ${tipo === 'ok' ? `<button type="button" class="btn btn-fantasma cad-bt" data-modo="entrar">${modoEntrada === 'criar' ? 'Já confirmei, quero entrar' : 'Voltar pra entrar'}</button>` : ''}
+        ${modoEntrada === 'criar' ? '<div class="cad-ganha"><span>✓ Aulas gratuitas</span><span>✓ Seus módulos liberados</span><span>✓ Progresso salvo</span></div>' : ''}
       </div></div>`;
-    document.getElementById('formLogin').addEventListener('submit', async e => {
-      e.preventDefault();
-      const email = document.getElementById('email').value.trim().toLowerCase();
-      const bt = e.target.querySelector('button'); bt.disabled = true; bt.textContent = 'Enviando…';
-      const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-      bt.disabled = false; bt.textContent = 'Receber link de acesso';
-      document.getElementById('msgLogin').innerHTML = error
-        ? `<span style="color:#f87171">Não deu certo: ${esc(error.message)}. Tente de novo em alguns minutos.</span>`
-        : `<b style="color:var(--creme-titulo)">Pronto! Abra o e-mail que mandamos pra ${esc(email)} e clique no link.</b> Pode demorar 1 minuto; olhe também o spam.`;
-    });
+    document.getElementById('formEntrada').addEventListener('submit', enviarEntrada);
   }
+  async function enviarEntrada(e) {
+    e.preventDefault();
+    const v = id => (document.getElementById(id)?.value || '').trim();
+    const bt = e.target.querySelector('button[type=submit]'); const txt = bt.textContent; bt.disabled = true; bt.textContent = 'Aguarde…';
+    const volta = location.origin + location.pathname;
+    let r;
+    try {
+      if (modoEntrada === 'criar') {
+        r = await sb.auth.signUp({ email: v('cEmail').toLowerCase(), password: v('cSenha'), options: { emailRedirectTo: volta, data: { nome: v('cNome'), instagram: v('cIg').replace(/^@/, '') } } });
+        if (!r.error && r.data?.user && !r.data.session) {
+          if ((r.data.user.identities || []).length === 0) { modoEntrada = 'entrar'; telaLogin('Já existe uma conta com esse e-mail. Entre com a sua senha, ou clique em "Esqueci minha senha".', 'aviso'); return; }
+          telaLogin(`<b>Conta criada!</b> Falta só 1 passo: abra o e-mail que mandamos pra <b>${esc(v('cEmail'))}</b> e clique em <b>Confirmar</b>. Depois disso você entra direto. Olhe também o spam.`, 'ok'); return;
+        }
+      } else if (modoEntrada === 'entrar') {
+        r = await sb.auth.signInWithPassword({ email: v('cEmail').toLowerCase(), password: v('cSenha') });
+      } else if (modoEntrada === 'esqueci') {
+        r = await sb.auth.resetPasswordForEmail(v('cEmail').toLowerCase(), { redirectTo: volta });
+        if (!r.error) { telaLogin(`Pronto! Se existir uma conta com <b>${esc(v('cEmail'))}</b>, chega um e-mail com o link pra criar a senha nova.`, 'ok'); return; }
+      } else if (modoEntrada === 'novaSenha') {
+        r = await sb.auth.updateUser({ password: v('cSenha') });
+        if (!r.error) { modoEntrada = 'entrar'; S.recuperando = false; toast('Senha nova salva ✓'); const { data } = await sb.auth.getSession(); iniciar(data.session); return; }
+      }
+    } catch (err) { r = { error: err }; }
+    bt.disabled = false; bt.textContent = txt;
+    if (r?.error) { const m = document.getElementById('msgLogin'); m.className = 'cad-nota msg-erro'; m.textContent = traduz(r.error.message); }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-modo]'); if (b && !S.pronto) { modoEntrada = b.dataset.modo; telaLogin(); } });
 
   /* ── MENU ─────────────────────────────────────────────────────── */
   function menu(rota) {
@@ -346,6 +395,8 @@
     if (!S.admin) return pg404();
     if (!A.alunas) { carregarAdmin().then(() => render(false)); return '<div class="pagina"><h1 class="titulo-pag">Admin</h1><p class="sub-pag">Carregando alunas e vendas…</p></div>'; }
     const comAcesso = A.alunas.filter(a => a.produtos_ativos > 0);
+    const contas = A.alunas.filter(a => a.tem_conta);
+    const gratis = contas.filter(a => !a.produtos_ativos);
     const pagas = A.vendas.filter(v => v.pago);
     const ini = new Date(); ini.setDate(1); ini.setHours(0, 0, 0, 0);
     const doMes = pagas.filter(v => v.data && new Date(v.data) >= ini);
@@ -355,15 +406,15 @@
     const mais2 = comAcesso.filter(a => a.produtos_ativos >= 2).length;
     const media = comAcesso.length ? (comAcesso.reduce((t, a) => t + a.produtos_ativos, 0) / comAcesso.length) : 0;
     const semLigacao = {}; pagas.filter(v => !v.produto_id).forEach(v => { semLigacao[v.produto_nome] = (semLigacao[v.produto_nome] || 0) + 1; });
-    const abas = [['alunas', `Alunas (${comAcesso.length})`], ['vendas', `Vendas (${A.vendas.length})`], ['liberar', 'Liberar acesso']];
+    const abas = [['alunas', `Alunas e cadastros (${A.alunas.length})`], ['vendas', `Vendas (${A.vendas.length})`], ['liberar', 'Liberar acesso']];
     let corpo = '';
     if (A.aba === 'alunas') {
       const q = A.busca.toLowerCase();
-      const lista = A.alunas.filter(a => (!q || (a.email + ' ' + (a.nome || '') + ' ' + (a.instagram || '')).toLowerCase().includes(q)) && (!A.filtroProd || (a.produtos || '').includes(produto(A.filtroProd)?.nome || '§')));
+      const lista = A.alunas.filter(a => (A.soContas ? a.tem_conta : true) && (!q || (a.email + ' ' + (a.nome || '') + ' ' + (a.instagram || '')).toLowerCase().includes(q)) && (!A.filtroProd || (a.produtos || '').includes(produto(A.filtroProd)?.nome || '§')));
       corpo = `<div class="adm-filtros"><input class="adm-busca" id="admBusca" placeholder="Buscar por nome, e-mail ou @" value="${esc(A.busca)}">
-        <select id="admProd"><option value="">Todos os módulos</option>${S.produtos.filter(p => p.id !== 'gratis').map(p => `<option value="${p.id}" ${A.filtroProd === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select><small>${lista.length} resultado(s)</small></div>
+        <select id="admProd"><option value="">Todos os módulos</option>${S.produtos.filter(p => p.id !== 'gratis').map(p => `<option value="${p.id}" ${A.filtroProd === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select><label class="so-contas"><input type="checkbox" id="admContas" ${A.soContas ? 'checked' : ''}> só quem criou conta</label><small>${lista.length} resultado(s)</small></div>
         <div class="card adm-tabela"><table><tr><th>Aluna</th><th>Módulos</th><th>Compras</th><th>Investido</th><th>Última compra</th></tr>
-        ${lista.slice(0, 400).map(a => `<tr class="clicavel" data-ficha="${esc(a.email)}"><td><b>${esc(a.nome || '—')}</b><small>${esc(a.email)}</small></td><td>${a.produtos ? a.produtos.split(', ').map(n => `<span class="mini-chip on">${esc(n)}</span>`).join('') : '<span style="color:var(--texto2)">nenhum</span>'}</td><td>${a.compras}</td><td>${brl(a.investido)}</td><td>${dataBR(a.ultima_compra)}</td></tr>`).join('')}</table></div>`;
+        ${lista.slice(0, 400).map(a => `<tr class="clicavel" data-ficha="${esc(a.email)}"><td><b>${esc(a.nome || '—')}</b><small>${esc(a.email)}${a.instagram ? ' · @' + esc(String(a.instagram).replace('@', '')) : ''}</small>${a.tem_conta ? '<span class="chip chip-ok" style="font-size:9.5px;margin-top:4px;display:inline-block">tem conta</span>' : ''}</td><td>${a.produtos ? a.produtos.split(', ').map(n => `<span class="mini-chip on">${esc(n)}</span>`).join('') : '<span style="color:var(--texto2)">nenhum</span>'}</td><td>${a.compras}</td><td>${brl(a.investido)}</td><td>${dataBR(a.ultima_compra)}</td></tr>`).join('')}</table></div>`;
     } else if (A.aba === 'vendas') {
       const lista = A.vendas.filter(v => !A.plat || v.plataforma === A.plat);
       corpo = `<div class="adm-filtros"><select id="admPlat"><option value="">Kiwify e Hotmart</option><option value="kiwify" ${A.plat === 'kiwify' ? 'selected' : ''}>Só Kiwify</option><option value="hotmart" ${A.plat === 'hotmart' ? 'selected' : ''}>Só Hotmart</option></select><small>${lista.length} venda(s) · mostrando as 300 mais recentes</small></div>
@@ -378,7 +429,7 @@
     return `<div class="pagina"><h1 class="titulo-pag">Admin</h1><p class="sub-pag">Só você e as admins veem esta página. Dados do banco, atualizados agora.</p>
       ${A.erro ? `<div class="aviso-trava"><span>Erro ao carregar: ${esc(A.erro)}</span></div>` : ''}
       <div class="kpis"><div class="kpi"><small>Alunas com acesso</small><b>${comAcesso.length}</b><em>${mais2} com 2 ou mais módulos</em></div>
-        <div class="kpi"><small>Média de módulos por aluna</small><b>${media.toFixed(2).replace('.', ',')}</b></div>
+        <div class="kpi"><small>Contas criadas na Central</small><b>${contas.length}</b><em>${gratis.length} grátis (sem módulo) · média ${media.toFixed(2).replace('.', ',')} módulos/aluna</em></div>
         <div class="kpi"><small>Vendas pagas (todas)</small><b>${pagas.length}</b><em>${brl(fat)}</em></div>
         <div class="kpi"><small>Vendas deste mês</small><b>${doMes.length}</b><em>${brl(doMes.reduce((t, v) => t + (Number(v.valor) || 0), 0))}</em></div></div>
       <div class="duas" style="margin-top:18px"><div class="card"><h3>Alunas por módulo</h3><div class="barras-adm">${S.produtos.filter(p => porProd[p.id]).map(p => `<div class="l"><span>${esc(p.nome)}</span><div class="b"><i style="width:${porProd[p.id] / maxP * 100}%"></i></div><span>${porProd[p.id]}</span></div>`).join('')}</div></div>
@@ -463,6 +514,7 @@
   document.addEventListener('change', e => {
     if (e.target.id === 'admProd') { A.filtroProd = e.target.value; render(false); }
     if (e.target.id === 'admPlat') { A.plat = e.target.value; render(false); }
+    if (e.target.id === 'admContas') { A.soContas = e.target.checked; render(false); }
   });
   document.getElementById('abreMenu').onclick = () => document.getElementById('menu').classList.toggle('aberto');
 
@@ -492,12 +544,16 @@
   addEventListener('hashchange', () => render());
 
   async function iniciar(session) {
+    if (S.recuperando) return;
     if (!session) { S.user = null; S.pronto = false; telaLogin(); return; }
     if (S.user?.id === session.user.id && S.pronto) return;
     S.user = session.user;
     try { await carregar(); render(); }
     catch (err) { document.getElementById('app').innerHTML = `<div class="pagina"><h1 class="titulo-pag">Ops</h1><p class="sub-pag">Não consegui carregar seus dados: ${esc(err.message || err)}</p><button class="btn btn-terra" onclick="location.reload()">Tentar de novo</button></div>`; }
   }
-  sb.auth.onAuthStateChange((_ev, session) => { setTimeout(() => iniciar(session), 0); });
+  sb.auth.onAuthStateChange((ev, session) => {
+    if (ev === 'PASSWORD_RECOVERY') { S.recuperando = true; modoEntrada = 'novaSenha'; S.pronto = false; telaLogin(); return; }
+    setTimeout(() => iniciar(session), 0);
+  });
   sb.auth.getSession().then(({ data }) => iniciar(data.session));
 })();

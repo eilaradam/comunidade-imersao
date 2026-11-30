@@ -19,3 +19,14 @@ tr.clicavel:hover { background: var(--sup2); }
 .btn[disabled] { opacity: .5; cursor: not-allowed; }
 a.mod { color: inherit; text-decoration: none; }
 .menu nav a .bolinha { white-space: nowrap; }
+.abas-entrada { display: flex; gap: 4px; margin-top: 18px; background: var(--sup); border: 1px solid var(--linha); border-radius: 12px; padding: 4px; width: fit-content; }
+.abas-entrada button { padding: 8px 18px; border-radius: 9px; font-size: 14px; color: var(--texto2); font-weight: 600; }
+.abas-entrada button.on { background: var(--creme); color: #1B1B1B; }
+.link-esqueci { display: block; margin: 12px auto 0; color: var(--texto2); font-size: 13.5px; text-decoration: underline; }
+.link-esqueci:hover { color: #fff; }
+.msg-ok { color: var(--creme-titulo) !important; background: rgba(248,240,192,.06); border: 1px solid rgba(248,240,192,.2); border-radius: 10px; padding: 12px 14px; text-align: left !important; margin-top: 14px !important; line-height: 1.5; }
+.msg-erro { color: #fca5a5 !important; text-align: left !important; margin-top: 12px !important; }
+.msg-aviso { color: var(--creme-titulo) !important; text-align: left !important; margin-top: 12px !important; }
+.so-contas { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--texto2); }
+.so-contas input { accent-color: var(--terra); }
+.cad-form .campo { margin-top: 10px; }
