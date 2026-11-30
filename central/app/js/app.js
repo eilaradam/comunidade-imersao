@@ -55,7 +55,8 @@
   });
 
   /* ── ESTADO ───────────────────────────────────────────────────── */
-  const S = { user: null, admin: false, produtos: [], acessos: new Set(), prog: {}, notas: {}, favs: new Set(), pronto: false };
+  const S = { user: null, admin: false, produtos: [], acessos: new Set(), prog: {}, notas: {}, favs: new Set(), interesses: new Set(), pronto: false };
+  const ehServico = p => p?.tipo === 'servico';
   const produto = id => S.produtos.find(p => p.id === id);
   const temAcesso = id => S.admin || id === 'gratis' || S.acessos.has(id);
   const listaAulas = p => (p?.modulos || []).flatMap(m => m.aulas.map(a => ({ ...a, mod: m, prod: p })));
@@ -94,6 +95,7 @@
     S.prog = Object.fromEntries((pr.data || []).map(x => [x.aula_id, x]));
     S.notas = Object.fromEntries((an.data || []).map(x => [x.aula_id, x.texto]));
     S.favs = new Set((fv.data || []).map(x => x.aula_id));
+    sb.from('interesses').select('produto_id').eq('email', email).then(r => { S.interesses = new Set((r.data || []).map(x => x.produto_id)); });
     S.pronto = true;
     const meta = S.user.user_metadata || {};
     sb.from('perfis').upsert({ user_id: uid, nome: meta.nome || null, arroba: meta.instagram || null, origem: 'cadastro' }, { onConflict: 'user_id', ignoreDuplicates: true }).then(() => {});
@@ -236,7 +238,8 @@
 
   /* ── PÁGINAS DA ALUNA ─────────────────────────────────────────── */
   function pgHome() {
-    const vendaveis = S.produtos.filter(p => p.id !== 'gratis');
+    const servicos = S.produtos.filter(ehServico);
+    const vendaveis = S.produtos.filter(p => p.id !== 'gratis' && !ehServico(p));
     const meus = vendaveis.filter(p => S.acessos.has(p.id));
     const bloqueados = vendaveis.filter(p => !S.acessos.has(p.id) && p.status === 'disponivel');
     const breve = vendaveis.filter(p => p.status === 'em-breve');
@@ -260,6 +263,7 @@
     const titulo = t => `<h3 class="poppins" style="margin-top:56px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">${t}</h3>`;
     return `<div class="pagina">${carrossel}${contSec}${meus.map(secaoProduto).join('')}${gratisSec}
       ${bloqueados.length ? titulo('Pra você ir além') + bloqueados.map(secaoProduto).join('') : ''}
+      ${servicos.length ? `<section class="secao"><div class="secao-cab"><div><h2>Com a Lara <span class="chip chip-terra">Individual</span></h2><div class="meta">Só você e eu, olhando pro seu caso</div></div><a class="ver-tudo" href="#/loja">Ver na loja ${ic('proxima', 'width="14"')}</a></div><div class="trilho">${servicos.map(cardServico).join('')}</div></section>` : ''}
       ${breve.length ? titulo('Chegando em 2027') + breve.map(secaoProduto).join('') : ''}</div>`;
   }
   const rabisco = () => `<svg class="rabisco" viewBox="0 0 400 200" fill="none" stroke="#D87058" stroke-linecap="round"><path d="M20 150 L380 40" stroke-width="16"/><path d="M60 180 L390 85" stroke-width="5"/><path d="M200 20 q 40 30 90 -6" stroke-width="4"/></svg>`;
@@ -334,7 +338,7 @@
   }
 
   function pgMinhas() {
-    const meus = S.produtos.filter(p => p.id !== 'gratis' && S.acessos.has(p.id));
+    const meus = S.produtos.filter(p => p.id !== 'gratis' && !ehServico(p) && S.acessos.has(p.id));
     const favs = [...S.favs].map(acharAula).filter(Boolean);
     const notas = Object.keys(S.notas).filter(k => S.notas[k]).map(acharAula).filter(Boolean);
     if (!meus.length && !favs.length) return `<div class="pagina"><h1 class="titulo-pag">Minhas aulas</h1><div class="card" style="margin-top:20px;text-align:center;padding:40px"><h3>Você ainda não tem nenhum módulo neste e-mail</h3><p>Se você comprou com outro e-mail, fale com o suporte que a gente junta as duas contas.</p><div style="display:flex;gap:10px;justify-content:center;margin-top:16px"><a class="btn btn-terra" href="#/gratis">Aulas gratuitas</a><a class="btn btn-fantasma" href="#/suporte">Suporte</a></div></div></div>`;
@@ -347,14 +351,27 @@
   const pgContinuar = () => { const c = paraContinuar(); return `<div class="pagina"><h1 class="titulo-pag">Continuar assistindo</h1><p class="sub-pag">A próxima aula de cada módulo seu.</p><div class="trilho" style="margin-top:20px;flex-wrap:wrap">${c.length ? c.map(a => cardLand(a)).join('') : '<p class="sub-pag">Nada pela metade por aqui.</p>'}</div></div>`; };
   const pgGratis = () => { const g = produto('gratis'); return `<div class="pagina"><h1 class="titulo-pag">Aulas gratuitas</h1><p class="sub-pag">Liberadas pra qualquer pessoa com conta.</p><div class="trilho" style="margin-top:20px;flex-wrap:wrap">${g ? listaAulas(g).map(a => cardLand(a, S.prog[a.id]?.concluida ? 'Assistida' : 'Grátis')).join('') : ''}</div></div>`; };
   function pgLoja() {
-    return `<div class="pagina"><h1 class="titulo-pag">Loja de aulas</h1><p class="sub-pag">Cada módulo é vendido separado. Comprou, liberou aqui na hora.</p>
-      <div class="grade">${S.produtos.filter(p => p.id !== 'gratis').map(p => {
+    const servicos = S.produtos.filter(ehServico);
+    return `<div class="pagina"><h1 class="titulo-pag">Loja</h1><p class="sub-pag">Cada módulo é vendido separado. Comprou, liberou aqui na hora.</p>
+      ${servicos.length ? `<section class="secao" style="margin-top:26px"><div class="secao-cab"><div><h2>Com a Lara <span class="chip chip-terra">Individual</span></h2><div class="meta">Mentoria e análise feitas por mim, pro seu caso</div></div></div><div class="grade grade-servicos">${servicos.map(cardServico).join('')}</div></section>
+      <h3 class="poppins" style="margin-top:40px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">Cursos</h3>` : ''}
+      <div class="grade">${S.produtos.filter(p => p.id !== 'gratis' && !ehServico(p)).map(p => {
         const tem = temAcesso(p.id), breve = p.status === 'em-breve';
         return `<div class="card prod-card ${tem ? 'tem' : ''}"><div class="mini"><img src="${esc(p.capa_url)}" alt="">${estrela()}</div>
           <div><span class="chip ${tem ? 'chip-ok' : breve ? 'chip-breve' : 'chip-lock'}">${tem ? 'Liberado' : breve ? 'Em breve' : esc(p.selo || '')}</span>
           <h3 style="margin-top:8px">${esc(p.nome)}</h3><p>${esc(p.descricao || '')}</p>
           <div class="pe">${tem ? `<a class="btn btn-creme btn-p" href="#/produto/${p.id}">Acessar</a>` : breve ? '<small style="color:var(--texto2)">em breve</small>' : `<b class="poppins" style="font-size:18px;color:var(--creme-titulo)">${brl(oferta(p).preco)}</b><button class="btn btn-terra btn-p" data-desbloquear="${p.id}">Desbloquear</button>`}</div></div></div>`;
       }).join('')}</div></div>`;
+  }
+  function cardServico(p) {
+    const tem = S.acessos.has(p.id), breve = p.status === 'em-breve', avisar = S.interesses.has(p.id);
+    const acao = tem ? (p.agenda_url ? `<a class="btn btn-creme btn-p" href="${esc(p.agenda_url)}" target="_blank" rel="noopener">📅 Agendar meu horário</a>` : '<a class="btn btn-creme btn-p" href="#/suporte">📅 Agendar meu horário</a>')
+      : breve ? (avisar ? '<span class="chip chip-ok">✓ Você vai ser avisada primeiro</span>' : `<button class="btn btn-terra btn-p" data-avisar="${p.id}">🔔 Quero ser avisada</button>`)
+      : `<button class="btn btn-terra btn-p" data-desbloquear="${p.id}">${ic('zap')} Quero agendar</button>`;
+    return `<div class="card servico-card"><div class="serv-foto"><img src="${esc(p.capa_url)}" alt="" loading="lazy">${estrela()}${faixas(2)}<span class="chip ${tem ? 'chip-ok' : breve ? 'chip-breve' : 'chip-terra'}">${tem ? 'Comprado' : breve ? 'Em breve' : esc(p.selo || '')}</span></div>
+      <div class="serv-corpo"><small class="serv-selo">${esc(p.selo || '')}${p.sub ? ' · ' + esc(p.sub) : ''}</small><h3>${esc(p.nome)}</h3><p>${esc(p.descricao || '')}</p>
+        ${(p.aprende || []).length ? `<ul class="lista">${p.aprende.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        <div class="pe">${!breve && p.preco ? `<b class="poppins" style="font-size:20px;color:var(--creme-titulo)">${brl(oferta(p).preco)}</b>` : '<span></span>'}${acao}</div></div></div>`;
   }
   function pgPerfil() {
     const meus = S.produtos.filter(p => p.id !== 'gratis' && S.acessos.has(p.id));
@@ -368,7 +385,6 @@
     <div class="card" style="margin-top:20px;max-width:640px"><h3>Fale com o suporte</h3><p>Mande o e-mail da compra e o print do comprovante. A gente libera o mais rápido possível.</p>
       <a class="btn btn-terra btn-p" style="margin-top:14px" href="https://instagram.com/eilaradam" target="_blank" rel="noopener">Chamar no Instagram</a></div></div>`;
   /* ── PROMPTS ──────────────────────────────────────────────────── */
-  const CATS = { todos: 'Todos', modelos: '🎨 Modelos de portfólio', portfolio: 'Portfólio', edicao: 'Edição de vídeo', roteiro: 'Roteiro', direct: 'Direct', prospeccao: 'Prospecção', conteudo: 'Conteúdo', manager: 'Manager', outro: 'Outros' };
   const PR = { lista: null, textos: {}, cat: 'todos', busca: '', so: '', grupo: '' };
   async function carregarPrompts() {
     const [v, t] = await Promise.all([
@@ -380,44 +396,75 @@
     PR.textos = Object.fromEntries((t.data || []).map(x => [x.prompt_id, x.texto]));
   }
   const promptLivre = x => x.id in PR.textos;
-  function cardPromptReal(x) {
+  // Seções da página (ordem = ordem na tela). Cada uma vira uma faixa que roda pro lado.
+  const SECOES = [
+    ['modelos', '🎨 Modelos de portfólio', 'Escolha o estilo, veja o site no ar e copie o prompt.', '#D87058', '🎨'],
+    ['portfolio', 'Prompts avançados de portfólio', 'Ajustes, painel de admin, domínio, publicar e resgates.', '#3B2A2A', '🧩'],
+    ['edicao', 'Prompts de edição de vídeo', 'Kit de edição, animações, Raio-X e regras pro Claude.', '#1F3A44', '🎬'],
+    ['direct', 'Prompts de Direct no automático', 'ManyChat do zero e o que a Meta pede pra liberar a API.', '#2F4A2B', '💬'],
+    ['prospeccao', 'Prompts de prospecção', 'Achar marcas, montar a lista e escrever a abordagem.', '#5A2A27', '🔎'],
+    ['conteudo', 'Prompts de conteúdo', 'Bio, posicionamento e pauta da semana.', '#6B4E1F', '🗓️'],
+    ['roteiro', 'Prompts de roteiro', 'Roteiro pra marca, ganchos e aprovação.', '#2B2B3F', '📝'],
+    ['manager', 'Prompts do Manager', '', '#3F2B3A', '📊'],
+    ['outro', 'Outros prompts', '', '#333', '✨'],
+  ];
+  const CATS = Object.fromEntries([['todos', 'Todos'], ...SECOES.map(([k, t]) => [k, t.replace(/^Prompts (de |do |avançados de )?/, '').replace(/^./, c => c.toUpperCase())])]);
+  CATS.portfolio = 'Portfólio avançado';
+  const secao = k => SECOES.find(s => s[0] === k) || SECOES[SECOES.length - 1];
+  const EMOJIS = [[/raio-x/i, '🩻'], [/anima/i, '🎞️'], [/foto/i, '📸'], [/gancho|legenda/i, '🪝'], [/roteiro/i, '📝'], [/github|publicar|resgate/i, '🚀'], [/domínio/i, '🌐'], [/rls|banco|tranc/i, '🔒'], [/celular/i, '📱'], [/sos/i, '🆘'], [/e-mail/i, '✉️'], [/linkedin/i, '💼'], [/planilha|achar marcas|e-commerce|crescendo/i, '🔎'], [/pacote|black|venda/i, '🏷️'], [/follow/i, '🔁'], [/bio/i, '✍️'], [/widget|pauta/i, '🗓️'], [/manychat|dm/i, '💬'], [/privacidade/i, '📜'], [/instalar|kit/i, '🧰'], [/nuvem/i, '☁️'], [/papel/i, '📄'], [/admin|painel|aba/i, '🗂️'], [/capa/i, '🖼️'], [/nicho|organizar/i, '🗃️'], [/frase|conex/i, '🤝'], [/inscri/i, '📨'], [/regras/i, '📏'], [/vídeos, números|personaliz/i, '✨'], [/ajuste|encurtar/i, '✂️'], [/esqueleto/i, '🦴']];
+  const emojiDe = x => (EMOJIS.find(([r]) => r.test(x.titulo)) || [, secao(x.categoria)[4]])[1];
+  function capaArte(x, i) {
+    const [, , , cor] = secao(x.categoria);
+    return `<div class="arte" style="--cor:${cor}">${faixas(i)}${estrela('arte-estrela')}<span class="arte-emoji">${emojiDe(x)}</span><span class="arte-tag">${esc(x.ferramenta || 'Prompt')}</span></div>`;
+  }
+  function cardPromptReal(x, i = 0) {
     const ok = promptLivre(x), pr = x.produto_id && produto(x.produto_id);
-    const texto = PR.textos[x.id] || 'Este prompt faz parte do módulo. Desbloqueie pra ver e copiar o texto completo.\n\n· · · · · · · · · · · · · · · · · · · ·\n· · · · · · · · · · · · · · · · · · · ·';
-    return `<div class="card prompt-card ${ok ? '' : 'travado-p'}" ${!x.publicado ? 'style="opacity:.55"' : ''}>
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip ${ok ? 'chip-terra' : 'chip-lock'}">${pr ? (ok ? '' : '🔒 ') + esc(pr.nome) : 'Grátis'}</span>${x.ferramenta ? `<span class="chip chip-lock">${esc(x.ferramenta)}</span>` : ''}${!x.publicado ? '<span class="chip chip-breve">rascunho</span>' : ''}</div>
-      <h3 style="margin-top:10px">${esc(x.titulo)}</h3>${x.descricao ? `<p style="margin-top:4px">${esc(x.descricao)}</p>` : ''}
-      <pre class="previa">${esc(texto)}</pre>
-      <div class="pe">${ok ? `<button class="pv-ver" data-ver-prompt="${x.id}">ver inteiro</button><button class="btn btn-fantasma btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar</button>` : `<span></span><button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
-      ${S.admin ? `<div class="pe" style="margin-top:6px;justify-content:flex-end;gap:12px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div>`;
+    return `<div class="card prompt-arte ${ok ? '' : 'travado-m'}" ${!x.publicado ? 'style="opacity:.55"' : ''}>
+      <button class="arte-bt" ${ok ? `data-ver-prompt="${x.id}"` : `data-desbloquear="${esc(x.produto_id)}"`}>${capaArte(x, i)}</button>
+      <div class="modelo-info"><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip ${ok ? (pr ? 'chip-ok' : 'chip-terra') : 'chip-lock'}">${pr ? (ok ? '✓ ' : '🔒 ') + esc(pr.nome) : 'Grátis'}</span>${!x.publicado ? '<span class="chip chip-breve">rascunho</span>' : ''}</div>
+        <h3>${esc(x.titulo)}</h3>${x.descricao ? `<p class="resumo">${esc(x.descricao)}</p>` : ''}
+        <div class="pe">${ok ? `<button class="pv-ver" data-ver-prompt="${x.id}">ver o prompt</button><button class="btn btn-terra btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar</button>` : `<span></span><button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
+        ${S.admin ? `<div style="text-align:right;margin-top:6px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div></div>`;
   }
   function cardModelo(x) {
     const ok = promptLivre(x);
     return `<div class="card modelo-card ${ok ? '' : 'travado-m'}">
       <a class="modelo-capa" href="${esc(x.demo_url || '#')}" target="_blank" rel="noopener"><img src="${esc(x.capa_url)}" alt="${esc(x.titulo)}" loading="lazy"><span>Ver ao vivo ↗</span></a>
       <div class="modelo-info"><div style="display:flex;gap:6px;flex-wrap:wrap">${x.grupo ? `<span class="chip chip-lock">${esc(x.grupo)}</span>` : ''}${!ok ? '<span class="chip chip-lock">🔒 Portfólio</span>' : ''}${!x.publicado ? '<span class="chip chip-breve">rascunho</span>' : ''}</div>
-        <h3>${esc(x.titulo)}</h3>${x.descricao ? `<p>${esc(x.descricao)}</p>` : ''}
-        <div class="pe">${ok ? `<a class="pv-ver" href="${esc(x.demo_url || '#')}" target="_blank" rel="noopener">ver o site</a><button class="btn btn-terra btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar prompt</button>` : `<a class="pv-ver" href="${esc(x.demo_url || '#')}" target="_blank" rel="noopener">ver o site</a><button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
+        <h3>${esc(x.titulo)}</h3>${x.descricao ? `<p class="resumo">${esc(x.descricao)}</p>` : ''}
+        <div class="pe"><a class="pv-ver" href="${esc(x.demo_url || '#')}" target="_blank" rel="noopener">ver o site</a>${ok ? `<button class="btn btn-terra btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar prompt</button>` : `<button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
         ${S.admin ? `<div style="text-align:right;margin-top:6px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div></div>`;
   }
+  const cardQualquer = (x, i) => x.capa_url ? cardModelo(x) : cardPromptReal(x, i);
   function pgPrompts() {
     if (!PR.lista) { carregarPrompts().then(() => render(false)); return '<div class="pagina"><h1 class="titulo-pag">Prompts</h1><p class="sub-pag">Carregando…</p></div>'; }
     const q = PR.busca.toLowerCase();
-    const usadas = new Set(PR.lista.map(x => x.categoria));
+    const usadas = new Set(PR.lista.map(x => SECOES.some(s => s[0] === x.categoria) ? x.categoria : 'outro'));
+    const catDe = x => SECOES.some(s => s[0] === x.categoria) ? x.categoria : 'outro';
     const abas = Object.entries(CATS).filter(([k]) => k === 'todos' || usadas.has(k));
     const grupos = PR.cat === 'modelos' ? [...new Set(PR.lista.filter(x => x.categoria === 'modelos' && x.grupo).map(x => x.grupo))] : [];
-    const lista = PR.lista.filter(x => (PR.cat === 'todos' || x.categoria === PR.cat) && (!PR.grupo || PR.cat !== 'modelos' || x.grupo === PR.grupo) && (!PR.so || (PR.so === 'meus' ? promptLivre(x) : !promptLivre(x))) && (!q || (x.titulo + ' ' + (x.descricao || '') + ' ' + (PR.textos[x.id] || '')).toLowerCase().includes(q)));
+    const lista = PR.lista.filter(x => (PR.cat === 'todos' || catDe(x) === PR.cat) && (!PR.grupo || PR.cat !== 'modelos' || x.grupo === PR.grupo) && (!PR.so || (PR.so === 'meus' ? promptLivre(x) : !promptLivre(x))) && (!q || (x.titulo + ' ' + (x.descricao || '') + ' ' + (x.grupo || '')).toLowerCase().includes(q)));
     const livres = PR.lista.filter(promptLivre).length;
+    let corpo;
+    if (!PR.lista.length) corpo = '<div class="card" style="margin-top:20px;text-align:center;padding:40px"><h3>Os prompts estão chegando</h3><p>Em breve todos os prompts das aulas ficam aqui, prontos pra copiar.</p></div>';
+    else if (PR.cat === 'todos') corpo = SECOES.map(([k, t, sub]) => {
+      const itens = lista.filter(x => catDe(x) === k); if (!itens.length) return '';
+      return `<section class="secao"><div class="secao-cab"><div><h2>${esc(t)}</h2><div class="meta">${itens.length} ${k === 'modelos' ? 'estilos' : 'prompts'}${sub ? ' · ' + esc(sub) : ''}</div></div>${itens.length > 3 ? `<button class="ver-tudo" data-cat-p="${k}">Ver todos ${ic('proxima', 'width="14"')}</button>` : ''}</div>
+        <div class="trilho">${itens.slice(0, 12).map(cardQualquer).join('')}</div></section>`;
+    }).join('') || '<p class="sub-pag" style="margin-top:20px">Nada encontrado.</p>';
+    else {
+      const [, t, sub] = secao(PR.cat);
+      corpo = `<div class="secao-cab" style="margin-top:22px"><div><h2>${esc(t)}</h2>${sub ? `<div class="meta">${esc(sub)}</div>` : ''}</div><button class="ver-tudo" data-cat-p="todos">${ic('anterior', 'width="14"')} Voltar pra todos</button></div>
+        ${grupos.length ? `<div class="grupos-m">${['', ...grupos].map(g => `<button data-grupo-m="${esc(g)}" class="${PR.grupo === g ? 'on' : ''}">${g ? esc(g) : 'Todos os estilos'}</button>`).join('')}</div>` : ''}
+        ${PR.cat === 'modelos' ? '<p class="sub-pag" style="margin-top:10px">Clique na capa pra ver o site funcionando. Escolheu? Copie o prompt e cole no Claude Code: ele monta o seu portfólio nesse estilo, com os seus dados.</p>' : ''}
+        <div class="grade grade-modelos">${lista.map(cardQualquer).join('') || '<p class="sub-pag">Nada encontrado.</p>'}</div>`;
+    }
     return `<div class="pagina"><h1 class="titulo-pag">Prompts</h1><p class="sub-pag">Copie, cole no Claude (ou na IA que você usa) e troque o que estiver entre [colchetes]. ${livres} de ${PR.lista.length} liberados pra você.</p>
-      ${PR.erro ? `<div class="aviso-trava"><span>${/prompts/.test(PR.erro) && /exist|find|schema/i.test(PR.erro) ? 'A biblioteca de prompts ainda está sendo instalada.' : 'Erro: ' + esc(PR.erro)}</span></div>` : ''}
-      <div class="abas-prompt">${abas.map(([k, t]) => `<button data-cat-p="${k}" class="${PR.cat === k ? 'on' : ''}">${t}</button>`).join('')}${S.admin ? `<button class="enviar" data-novo-p>+ Novo prompt</button>` : ''}</div>
-      <div class="adm-filtros" style="margin-top:16px"><input class="adm-busca" id="buscaP" placeholder="Buscar prompt (ex.: portfólio, legenda, gancho)" value="${esc(PR.busca)}">
-        <select id="soP"><option value="">Todos</option><option value="meus" ${PR.so === 'meus' ? 'selected' : ''}>Só os liberados pra mim</option><option value="travados" ${PR.so === 'travados' ? 'selected' : ''}>Só os bloqueados</option></select><small>${lista.length} prompt(s)</small></div>
-      ${grupos.length ? `<div class="grupos-m">${['', ...grupos].map(g => `<button data-grupo-m="${esc(g)}" class="${PR.grupo === g ? 'on' : ''}">${g ? esc(g) : 'Todos os estilos'}</button>`).join('')}</div>` : ''}
-      ${PR.cat === 'modelos' ? '<p class="sub-pag" style="margin-top:10px">Clique na capa pra ver o site funcionando. Escolheu? Copie o prompt e cole no Claude Code: ele monta o seu portfólio nesse estilo, com os seus dados.</p>' : ''}
-      ${PR.lista.length ? (() => { const mod = lista.filter(x => x.capa_url), resto = lista.filter(x => !x.capa_url);
-        return (PR.cat === 'todos' && mod.length ? `<div class="secao-cab" style="margin-top:22px"><div><h2>🎨 Modelos de portfólio</h2><div class="meta">${mod.length} estilos pra escolher</div></div><button class="ver-tudo" data-cat-p="modelos">Ver todos ${ic('proxima', 'width="14"')}</button></div><div class="trilho">${mod.slice(0, 8).map(cardModelo).join('')}</div>` : '')
-          + (PR.cat !== 'todos' && mod.length ? `<div class="grade grade-modelos">${mod.map(cardModelo).join('')}</div>` : '')
-          + (resto.length ? `${PR.cat === 'todos' && mod.length ? '<div class="secao-cab" style="margin-top:30px"><div><h2>Prompts</h2></div></div>' : ''}<div class="grade">${resto.map(cardPromptReal).join('')}</div>` : ''); })() : '<div class="card" style="margin-top:20px;text-align:center;padding:40px"><h3>Os prompts estão chegando</h3><p>Em breve todos os prompts das aulas ficam aqui, prontos pra copiar.</p></div>'}</div>`;
+      ${PR.erro ? `<div class="aviso-trava"><span>Erro: ${esc(PR.erro)}</span></div>` : ''}
+      <div class="abas-prompt">${abas.map(([k, t]) => `<button data-cat-p="${k}" class="${PR.cat === k ? 'on' : ''}">${esc(t)}</button>`).join('')}${S.admin ? `<button class="enviar" data-novo-p>+ Novo prompt</button>` : ''}</div>
+      <div class="adm-filtros" style="margin-top:16px"><input class="adm-busca" id="buscaP" placeholder="Buscar (ex.: portfólio, legenda, gancho, ManyChat)" value="${esc(PR.busca)}">
+        <select id="soP"><option value="">Todos</option><option value="meus" ${PR.so === 'meus' ? 'selected' : ''}>Só os liberados pra mim</option><option value="travados" ${PR.so === 'travados' ? 'selected' : ''}>Só os bloqueados</option></select><small>${lista.length} resultado(s)</small></div>
+      ${corpo}</div>`;
   }
   function verPrompt(id) {
     const x = PR.lista.find(p => p.id === id); if (!x) return;
@@ -479,7 +526,7 @@
         ${(p.aprende || []).length ? `<h4>O que você aprende</h4><ul class="lista">${p.aprende.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${aulas.length ? `<h4>${aulas.length} aulas · com ${esc(p.professora)}</h4><div class="aulas-prev">${aulas.map(a => `<div><span>${esc(a.titulo)}</span><span>${dur(a.duracao_seg)}</span></div>`).join('')}</div>` : ''}
         ${breve ? '' : `<div class="valor">${of.aluna ? `<small style="text-decoration:line-through;font-size:16px">${brl(p.preco)}</small>` : ''}<b>${brl(of.preco)}</b><small>${of.aluna ? '30% OFF por você já ser aluna' : 'ou parcelado no cartão'}</small></div>`}
-        <div class="acoes">${breve ? '' : of.url ? `<a class="btn btn-terra" href="${esc(of.url)}" target="_blank" rel="noopener">${ic('zap')} Comprar e desbloquear</a>` : `<button class="btn btn-terra" disabled title="Link de compra ainda não cadastrado">${ic('zap')} Link de compra em breve</button>`}<button class="btn btn-fantasma" data-fechar>Agora não</button></div>
+        <div class="acoes">${breve ? (ehServico(p) && !S.interesses.has(p.id) ? `<button class="btn btn-terra" data-avisar="${p.id}" data-fechar>🔔 Quero ser avisada</button>` : '') : of.url ? `<a class="btn btn-terra" href="${esc(of.url)}" target="_blank" rel="noopener">${ic('zap')} Comprar e desbloquear</a>` : `<button class="btn btn-terra" disabled title="Link de compra ainda não cadastrado">${ic('zap')} Link de compra em breve</button>`}<button class="btn btn-fantasma" data-fechar>Agora não</button></div>
         <p class="nota">Compre com o mesmo e-mail desta conta (${esc(S.user.email)}). Pagamento seguro pela Kiwify; liberou, aparece colorido aqui.</p>
       </div></div>`;
     document.body.appendChild(v);
@@ -490,11 +537,13 @@
   const A = { alunas: null, vendas: null, acessos: null, aba: 'alunas', busca: '', filtroProd: '', plat: '', ordem: 'recente' };
   const ORDENS = { recente: ['Última compra', (a, b) => new Date(b.ultima_compra || 0) - new Date(a.ultima_compra || 0)], investido: ['Quem mais investiu', (a, b) => (+b.investido || 0) - (+a.investido || 0)], modulos: ['Mais módulos', (a, b) => (b.produtos_ativos || 0) - (a.produtos_ativos || 0) || (+b.investido || 0) - (+a.investido || 0)], compras: ['Mais compras', (a, b) => (b.compras || 0) - (a.compras || 0)], nome: ['Nome (A-Z)', (a, b) => (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR')] };
   async function carregarAdmin() {
-    const [al, ve, ac] = await Promise.all([
+    const [al, ve, ac, it] = await Promise.all([
       sb.from('admin_alunas').select('*').order('ultima_compra', { ascending: false, nullsFirst: false }).limit(5000),
       sb.from('admin_vendas').select('*').order('data', { ascending: false, nullsFirst: false }).limit(5000),
       sb.from('acessos').select('email, produto_id, origem, ativo').limit(10000),
+      sb.from('interesses').select('produto_id').limit(10000),
     ]);
+    A.interesses = it.data || [];
     A.alunas = al.data || []; A.vendas = ve.data || []; A.acessos = ac.data || [];
     A.erro = al.error?.message || ve.error?.message || ac.error?.message || '';
   }
@@ -541,7 +590,8 @@
         <div class="kpi"><small>Vendas deste mês</small><b>${doMes.length}</b><em>${brl(doMes.reduce((t, v) => t + (Number(v.valor) || 0), 0))}</em></div></div>
       <div class="duas" style="margin-top:18px"><div class="card"><h3>Alunas por módulo</h3><div class="barras-adm">${S.produtos.filter(p => porProd[p.id]).map(p => `<div class="l"><span>${esc(p.nome)}</span><div class="b"><i style="width:${porProd[p.id] / maxP * 100}%"></i></div><span>${porProd[p.id]}</span></div>`).join('')}</div></div>
         <div class="card"><h3>Vendas sem módulo ligado</h3><p>Produtos vendidos que ainda não liberam nada na Central. Ligue na tabela <b>produtos</b> (coluna nomes_externos).</p>
-          ${Object.keys(semLigacao).length ? Object.entries(semLigacao).map(([n, q]) => `<p>• ${esc(n)} <b style="color:#fff">(${q})</b></p>`).join('') : '<p style="color:#86efac">Tudo ligado ✓</p>'}</div></div>
+          ${Object.keys(semLigacao).length ? Object.entries(semLigacao).map(([n, q]) => `<p>• ${esc(n)} <b style="color:#fff">(${q})</b></p>`).join('') : '<p style="color:#86efac">Tudo ligado ✓</p>'}
+          ${S.produtos.filter(ehServico).length ? `<h3 style="margin-top:16px">🔔 Lista de espera</h3>${S.produtos.filter(ehServico).map(p => `<p>• ${esc(p.nome)}: <b style="color:#fff">${(A.interesses || []).filter(x => x.produto_id === p.id).length}</b> querem ser avisadas</p>`).join('')}` : ''}</div></div>
       <div class="abas-prompt" style="margin-top:26px">${abas.map(([k, t]) => `<button data-aba-adm="${k}" class="${A.aba === k ? 'on' : ''}">${t}</button>`).join('')}<button class="enviar" data-recarregar-adm>↻ Atualizar</button></div>
       <div style="margin-top:16px">${corpo}</div></div>`;
   }
@@ -593,6 +643,12 @@
       S.notas[id] = texto; document.getElementById('notaSalva').textContent = '✓ salva agora'; toast('Anotação salva'); return;
     }
     if ((el = q('[data-copiar-prompt]'))) { navigator.clipboard?.writeText(document.getElementById('materiais').dataset.prompt || ''); toast('Prompt copiado! Cola no Claude.'); return; }
+    if ((el = q('[data-avisar]'))) {
+      const id = el.dataset.avisar; el.disabled = true;
+      const { error } = await sb.from('interesses').insert({ email: (S.user.email || '').toLowerCase(), produto_id: id });
+      if (error && error.code !== '23505') { el.disabled = false; toast('Não consegui salvar agora. Tenta de novo daqui a pouco.'); return; }
+      S.interesses.add(id); toast('Pronto! Você é a primeira a saber quando abrir 🔔'); render(false); return;
+    }
     if ((el = q('[data-copiar-p]'))) { navigator.clipboard?.writeText(PR.textos[el.dataset.copiarP] || ''); toast('Prompt copiado! Cola no Claude.'); return; }
     if ((el = q('[data-ver-prompt]'))) { verPrompt(el.dataset.verPrompt); return; }
     if ((el = q('[data-cat-p]'))) { PR.cat = el.dataset.catP; PR.grupo = ''; render(false); return; }

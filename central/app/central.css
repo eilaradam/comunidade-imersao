@@ -69,3 +69,37 @@ a.mod { color: inherit; text-decoration: none; }
 .trilho .modelo-card { width: 270px; }
 .travado-m .modelo-capa img { filter: grayscale(1); }
 .travado-m .modelo-capa:hover img { filter: none; }
+/* Prompts com capa ilustrada (v7) */
+.prompt-arte { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.trilho .prompt-arte { width: 270px; flex: none; }
+.arte-bt { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; }
+.arte { position: relative; aspect-ratio: 4 / 3; background: radial-gradient(120% 90% at 85% 10%, rgba(255,255,255,.14), transparent 55%), var(--cor, #D87058); overflow: hidden; display: grid; place-items: center; transition: filter .3s; }
+.arte .faixas { position: absolute; inset: auto 0 0 0; width: 100%; opacity: .55; }
+.arte .faixas path { stroke: #F3E6D3; }
+.arte .arte-estrela { position: absolute; width: 46px; top: 12px; right: 14px; color: #F3E6D3; opacity: .85; }
+.arte-emoji { font-size: 64px; line-height: 1; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); transition: transform .35s; }
+.arte-bt:hover .arte-emoji { transform: scale(1.08) rotate(-4deg); }
+.arte-tag { position: absolute; left: 12px; bottom: 12px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #1B1B1B; background: #F3E6D3; padding: 4px 9px; border-radius: 99px; }
+.travado-m .arte { filter: grayscale(1) brightness(.75); }
+.travado-m .arte-bt:hover .arte { filter: none; }
+.resumo { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.prompt-arte .modelo-info h3 { font-size: 15.5px; }
+/* Com a Lara: mentoria e análise (v7) */
+.grade-servicos { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.servico-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.trilho .servico-card { width: 340px; flex: none; }
+.serv-foto { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #1B1B1B; }
+.serv-foto img { width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.serv-foto .estrela { position: absolute; width: 54px; right: 14px; bottom: 14px; color: var(--terra); }
+.serv-foto .faixas { position: absolute; left: 0; bottom: 0; width: 70%; opacity: .8; }
+.serv-foto .chip { position: absolute; left: 12px; top: 12px; }
+.serv-corpo { padding: 16px 18px 18px; display: flex; flex-direction: column; flex: 1; }
+.serv-selo { color: var(--terra); font-weight: 700; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+.serv-corpo h3 { font-family: 'Poppins'; color: var(--creme-titulo); font-size: 20px; margin-top: 4px; }
+.serv-corpo p { color: var(--texto2); font-size: 14px; margin-top: 6px; }
+.serv-corpo .lista { margin-top: 10px; }
+.serv-corpo .pe { margin-top: auto; padding-top: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.serv-corpo .lista li { list-style: none; display: flex; gap: 10px; padding: 4px 0; font-size: 14px; color: #d4d4d8; }
+.serv-corpo .lista li::before { content: '✓'; color: var(--terra); font-weight: 700; flex: none; }
+.arte-emoji { position: relative; z-index: 1; }
+.arte .faixas { transform: translateY(28%); opacity: .4; }
