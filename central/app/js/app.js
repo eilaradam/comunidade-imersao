@@ -218,6 +218,7 @@
         ${S.admin ? item('admin', 'admin', 'Admin') : ''}
         ${S.admin ? `<a href="javascript:void 0" data-sim-abrir>${ic('teatro')}<span>Ver como aluna</span></a>` : ''}
       </nav>
+      <button class="tema-bt" data-tema>${document.body.classList.contains('claro') ? '🌙 Mudar pro escuro' : '☀️ Mudar pro claro'}</button>
       <a href="#/perfil" class="eu"><div class="av-letra">${esc(nomeAluna().slice(0, 1))}</div><div><b>${esc(nomeAluna())}</b><small>${esc(S.user.email)}</small></div></a>`;
   }
 
@@ -681,6 +682,7 @@
       S.notas[id] = texto; document.getElementById('notaSalva').textContent = '✓ salva agora'; toast('Anotação salva'); return;
     }
     if ((el = q('[data-copiar-prompt]'))) { navigator.clipboard?.writeText(document.getElementById('materiais').dataset.prompt || ''); toast('Prompt copiado! Cola no Claude.'); return; }
+    if ((el = q('[data-tema]'))) { const claro = document.body.classList.toggle('claro'); try { localStorage.setItem('central-tema', claro ? 'claro' : 'escuro'); } catch (_) {} render(false); return; }
     if ((el = q('[data-sim-abrir]'))) { abrirSimulacao(); return; }
     if ((el = q('[data-sim-ok]'))) { entrarSimulacao([...document.querySelectorAll('.simP:checked')].map(c => c.value)); return; }
     if ((el = q('[data-sim-sair]'))) { sairSimulacao(); return; }
