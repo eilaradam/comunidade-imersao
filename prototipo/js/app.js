@@ -974,6 +974,7 @@
   }
   addEventListener('hashchange', () => { clearInterval(timer); render(); });
   const qa = new URLSearchParams(location.search).get('aba'); if (qa) abaPrompt = qa;
+  if (new URLSearchParams(location.search).get('embed')) document.body.classList.add('embed');
   render();
   const qe = new URLSearchParams(location.search).get('e'); if (qe) abrirEstilo(qe);
   const qm = new URLSearchParams(location.search).get('m');

@@ -965,3 +965,6 @@ textarea.notas:focus { border-color: var(--terra); }
 .pagina > .grade:has(.prod-card) { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
 .anual .estrela { left: auto; right: 34%; bottom: -70px; opacity: .18; }
 .live .btn { padding: 7px 10px; font-size: 14px; flex: none; }
+/* modo "dentro da Central" (prévia pros admins): sem menu e sem o "Ver como" */
+body.embed .menu, body.embed .vercomo, body.embed .topo-mobile { display: none !important; }
+body.embed main { margin-left: 0 !important; }

@@ -172,7 +172,7 @@
   /* ── MENU ─────────────────────────────────────────────────────── */
   function menu(rota) {
     const item = (r, i, t, extra = '') => `<a href="#/${r}" class="${rota === r ? 'ativo' : ''}">${ic(i)}<span>${t}</span>${extra}</a>`;
-    const breve = '<span class="bolinha" style="background:var(--sup2);color:var(--texto2)">em breve</span>';
+    const breve = S.admin ? '<span class="bolinha" style="background:var(--creme);color:#1B1B1B">prévia</span>' : '<span class="bolinha" style="background:var(--sup2);color:var(--texto2)">em breve</span>';
     document.getElementById('menu').innerHTML = `
       <div class="marca-linha"><a href="#/home" class="marca">${estrela().replace('class="estrela ', 'style="color:#D87058" class="')}<div><b>Central<br>da Lara</b><small>área das alunas</small></div></a></div>
       <nav>
@@ -357,7 +357,9 @@
     <div class="card" style="margin-top:20px;max-width:640px"><h3>Fale com o suporte</h3><p>Mande o e-mail da compra e o print do comprovante. A gente libera o mais rápido possível.</p>
       <a class="btn btn-terra btn-p" style="margin-top:14px" href="https://instagram.com/eilaradam" target="_blank" rel="noopener">Chamar no Instagram</a></div></div>`;
   const NOMES_BREVE = { prompts: 'Prompts', comunidade: 'Comunidade', vagas: 'Oportunidades', indica: 'Leva Junto' };
-  const pgBreve = id => `<div class="pagina"><h1 class="titulo-pag">${esc(NOMES_BREVE[id] || 'Em breve')}</h1><div class="card" style="margin-top:20px;max-width:640px;text-align:center;padding:40px">${estrela().replace('class="estrela ', 'style="width:60px;color:var(--terra);margin:0 auto" class="')}<h3 style="margin-top:14px">Chegando em breve</h3><p>Essa parte da Central está sendo construída. Você vai receber um aviso quando abrir.</p></div></div>`;
+  const pgBreve = id => S.admin && NOMES_BREVE[id] ? `<div class="pagina previa-pag"><div class="previa-aviso"><span>👀 <b>Prévia só pra admins</b> · ${esc(NOMES_BREVE[id])} com dados de exemplo (o protótipo). As alunas ainda veem "em breve".</span></div>
+    <iframe class="previa-frame" src="prototipo/index.html?embed=1&p=aluna#/${id}" title="Prévia: ${esc(NOMES_BREVE[id])}"></iframe></div>`
+    : `<div class="pagina"><h1 class="titulo-pag">${esc(NOMES_BREVE[id] || 'Em breve')}</h1><div class="card" style="margin-top:20px;max-width:640px;text-align:center;padding:40px">${estrela().replace('class="estrela ', 'style="width:60px;color:var(--terra);margin:0 auto" class="')}<h3 style="margin-top:14px">Chegando em breve</h3><p>Essa parte da Central está sendo construída. Você vai receber um aviso quando abrir.</p></div></div>`;
   const pg404 = () => `<div class="pagina"><h1 class="titulo-pag">Página não encontrada</h1><a class="btn btn-terra" style="margin-top:16px" href="#/home">Voltar pra Home</a></div>`;
 
   /* ── DESBLOQUEAR (página de venda) ────────────────────────────── */
