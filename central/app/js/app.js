@@ -57,6 +57,8 @@
   /* ── ESTADO ───────────────────────────────────────────────────── */
   const S = { user: null, admin: false, produtos: [], acessos: new Set(), prog: {}, notas: {}, favs: new Set(), interesses: new Set(), pronto: false };
   const ehServico = p => p?.tipo === 'servico';
+  const ehMaterial = p => p?.tipo === 'material';
+  const ehCurso = p => p && p.id !== 'gratis' && !ehServico(p) && !ehMaterial(p);
   const produto = id => S.produtos.find(p => p.id === id);
   const temAcesso = id => S.admin || id === 'gratis' || S.acessos.has(id);
   const listaAulas = p => (p?.modulos || []).flatMap(m => m.aulas.map(a => ({ ...a, mod: m, prod: p })));
@@ -74,6 +76,28 @@
   const ehAluna = () => [...S.acessos].some(id => id !== 'gratis');
   const oferta = p => (ehAluna() && p.preco_aluna && p.checkout_aluna_url) ? { preco: p.preco_aluna, url: p.checkout_aluna_url, aluna: true } : { preco: p.preco, url: p.checkout_url, aluna: false };
   const nomeAluna = () => (S.user?.user_metadata?.nome || S.user?.email?.split('@')[0] || '').split(' ')[0].replace(/^./, c => c.toUpperCase());
+
+  /* ── VER COMO ALUNA (só admin): esconde o admin e finge ter só os módulos escolhidos ── */
+  function abrirSimulacao() {
+    const v = document.createElement('div'); v.className = 'veu';
+    v.innerHTML = `<div class="modal modal-envio" role="dialog"><div class="corpo"><button class="fechar" data-fechar>✕</button>
+      <h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">👀 Ver como aluna</h2>
+      <p style="color:var(--texto2)">Marque o que essa aluna comprou. A Central vira exatamente o que ela vê: o resto fica bloqueado e o Admin some. Nada muda no banco.</p>
+      <div class="sim-lista">${S.produtos.filter(p => p.id !== 'gratis' && p.status !== 'em-breve').map(p => `<label class="so-contas"><input type="checkbox" value="${p.id}" class="simP"> ${esc(p.nome)}</label>`).join('')}</div>
+      <div class="acoes"><button class="btn btn-terra" data-sim-ok>Ver como aluna</button><button class="btn btn-fantasma" data-fechar>Cancelar</button></div></div></div>`;
+    document.body.appendChild(v);
+    v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-fechar]')) v.remove(); });
+  }
+  function entrarSimulacao(ids) {
+    S.real = { admin: S.admin, acessos: S.acessos };
+    S.simula = true; S.admin = false; S.acessos = new Set(ids);
+    document.querySelectorAll('.veu').forEach(v => v.remove()); location.hash = '#/home'; render();
+  }
+  function sairSimulacao() {
+    if (!S.simula) return;
+    S.admin = S.real.admin; S.acessos = S.real.acessos; S.simula = false; S.real = null; render();
+  }
+  const faixaSimulacao = () => S.simula ? `<div class="sim-faixa">👀 Você está vendo como uma aluna com: <b>${[...S.acessos].map(id => esc(produto(id)?.nome || id)).join(', ') || 'só conta grátis'}</b><button data-sim-sair>Voltar a ser admin</button></div>` : '';
 
   async function carregar() {
     const uid = S.user.id, email = (S.user.email || '').toLowerCase();
@@ -192,6 +216,7 @@
         <div class="grupo">Ajuda</div>
         ${item('suporte', 'suporte', 'Suporte')}
         ${S.admin ? item('admin', 'admin', 'Admin') : ''}
+        ${S.admin ? `<a href="javascript:void 0" data-sim-abrir>${ic('teatro')}<span>Ver como aluna</span></a>` : ''}
       </nav>
       <a href="#/perfil" class="eu"><div class="av-letra">${esc(nomeAluna().slice(0, 1))}</div><div><b>${esc(nomeAluna())}</b><small>${esc(S.user.email)}</small></div></a>`;
   }
@@ -238,8 +263,8 @@
 
   /* ── PÁGINAS DA ALUNA ─────────────────────────────────────────── */
   function pgHome() {
-    const servicos = S.produtos.filter(ehServico);
-    const vendaveis = S.produtos.filter(p => p.id !== 'gratis' && !ehServico(p));
+    const servicos = S.produtos.filter(ehServico), materiais = S.produtos.filter(ehMaterial);
+    const vendaveis = S.produtos.filter(ehCurso);
     const meus = vendaveis.filter(p => S.acessos.has(p.id));
     const bloqueados = vendaveis.filter(p => !S.acessos.has(p.id) && p.status === 'disponivel');
     const breve = vendaveis.filter(p => p.status === 'em-breve');
@@ -263,7 +288,8 @@
     const titulo = t => `<h3 class="poppins" style="margin-top:56px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">${t}</h3>`;
     return `<div class="pagina">${carrossel}${contSec}${meus.map(secaoProduto).join('')}${gratisSec}
       ${bloqueados.length ? titulo('Pra você ir além') + bloqueados.map(secaoProduto).join('') : ''}
-      ${servicos.length ? `<section class="secao"><div class="secao-cab"><div><h2>Com a Lara <span class="chip chip-terra">Individual</span></h2><div class="meta">Só você e eu, olhando pro seu caso</div></div><a class="ver-tudo" href="#/loja">Ver na loja ${ic('proxima', 'width="14"')}</a></div><div class="trilho">${servicos.map(cardServico).join('')}</div></section>` : ''}
+      ${blocoExtras(servicos, 'Com a Lara <span class="chip chip-terra">Individual</span>', 'Só você e eu, olhando pro seu caso')}
+      ${blocoExtras(materiais, 'Contratos e materiais', 'Pra usar hoje, sem precisar de curso')}
       ${breve.length ? titulo('Chegando em 2027') + breve.map(secaoProduto).join('') : ''}</div>`;
   }
   const rabisco = () => `<svg class="rabisco" viewBox="0 0 400 200" fill="none" stroke="#D87058" stroke-linecap="round"><path d="M20 150 L380 40" stroke-width="16"/><path d="M60 180 L390 85" stroke-width="5"/><path d="M200 20 q 40 30 90 -6" stroke-width="4"/></svg>`;
@@ -338,7 +364,7 @@
   }
 
   function pgMinhas() {
-    const meus = S.produtos.filter(p => p.id !== 'gratis' && !ehServico(p) && S.acessos.has(p.id));
+    const meus = S.produtos.filter(p => (ehCurso(p) || ehMaterial(p)) && S.acessos.has(p.id));
     const favs = [...S.favs].map(acharAula).filter(Boolean);
     const notas = Object.keys(S.notas).filter(k => S.notas[k]).map(acharAula).filter(Boolean);
     if (!meus.length && !favs.length) return `<div class="pagina"><h1 class="titulo-pag">Minhas aulas</h1><div class="card" style="margin-top:20px;text-align:center;padding:40px"><h3>Você ainda não tem nenhum módulo neste e-mail</h3><p>Se você comprou com outro e-mail, fale com o suporte que a gente junta as duas contas.</p><div style="display:flex;gap:10px;justify-content:center;margin-top:16px"><a class="btn btn-terra" href="#/gratis">Aulas gratuitas</a><a class="btn btn-fantasma" href="#/suporte">Suporte</a></div></div></div>`;
@@ -351,11 +377,11 @@
   const pgContinuar = () => { const c = paraContinuar(); return `<div class="pagina"><h1 class="titulo-pag">Continuar assistindo</h1><p class="sub-pag">A próxima aula de cada módulo seu.</p><div class="trilho" style="margin-top:20px;flex-wrap:wrap">${c.length ? c.map(a => cardLand(a)).join('') : '<p class="sub-pag">Nada pela metade por aqui.</p>'}</div></div>`; };
   const pgGratis = () => { const g = produto('gratis'); return `<div class="pagina"><h1 class="titulo-pag">Aulas gratuitas</h1><p class="sub-pag">Liberadas pra qualquer pessoa com conta.</p><div class="trilho" style="margin-top:20px;flex-wrap:wrap">${g ? listaAulas(g).map(a => cardLand(a, S.prog[a.id]?.concluida ? 'Assistida' : 'Grátis')).join('') : ''}</div></div>`; };
   function pgLoja() {
-    const servicos = S.produtos.filter(ehServico);
     return `<div class="pagina"><h1 class="titulo-pag">Loja</h1><p class="sub-pag">Cada módulo é vendido separado. Comprou, liberou aqui na hora.</p>
-      ${servicos.length ? `<section class="secao" style="margin-top:26px"><div class="secao-cab"><div><h2>Com a Lara <span class="chip chip-terra">Individual</span></h2><div class="meta">Mentoria e análise feitas por mim, pro seu caso</div></div></div><div class="grade grade-servicos">${servicos.map(cardServico).join('')}</div></section>
-      <h3 class="poppins" style="margin-top:40px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">Cursos</h3>` : ''}
-      <div class="grade">${S.produtos.filter(p => p.id !== 'gratis' && !ehServico(p)).map(p => {
+      ${blocoExtras(S.produtos.filter(ehServico), 'Com a Lara <span class="chip chip-terra">Individual</span>', 'Mentoria e análise feitas por mim, pro seu caso')}
+      ${blocoExtras(S.produtos.filter(ehMaterial), 'Contratos e materiais', 'Pra usar hoje, sem precisar de curso')}
+      <h3 class="poppins" style="margin-top:40px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">Cursos</h3>
+      <div class="grade">${S.produtos.filter(ehCurso).map(p => {
         const tem = temAcesso(p.id), breve = p.status === 'em-breve';
         return `<div class="card prod-card ${tem ? 'tem' : ''}"><div class="mini"><img src="${esc(p.capa_url)}" alt="">${estrela()}</div>
           <div><span class="chip ${tem ? 'chip-ok' : breve ? 'chip-breve' : 'chip-lock'}">${tem ? 'Liberado' : breve ? 'Em breve' : esc(p.selo || '')}</span>
@@ -363,15 +389,19 @@
           <div class="pe">${tem ? `<a class="btn btn-creme btn-p" href="#/produto/${p.id}">Acessar</a>` : breve ? '<small style="color:var(--texto2)">em breve</small>' : `<b class="poppins" style="font-size:18px;color:var(--creme-titulo)">${brl(oferta(p).preco)}</b><button class="btn btn-terra btn-p" data-desbloquear="${p.id}">Desbloquear</button>`}</div></div></div>`;
       }).join('')}</div></div>`;
   }
-  function cardServico(p) {
-    const tem = S.acessos.has(p.id), breve = p.status === 'em-breve', avisar = S.interesses.has(p.id);
-    const acao = tem ? (p.agenda_url ? `<a class="btn btn-creme btn-p" href="${esc(p.agenda_url)}" target="_blank" rel="noopener">📅 Agendar meu horário</a>` : '<a class="btn btn-creme btn-p" href="#/suporte">📅 Agendar meu horário</a>')
+  // Linha compacta (mentoria, análise, contratos): clica e abre os detalhes
+  function linhaExtra(p) {
+    const tem = S.acessos.has(p.id), breve = p.status === 'em-breve', avisar = S.interesses.has(p.id), of = oferta(p);
+    const acao = tem ? (ehMaterial(p) ? `<a class="btn btn-creme btn-p" href="#/produto/${p.id}">Abrir</a>` : `<a class="btn btn-creme btn-p" href="${esc(p.agenda_url || '#/suporte')}" ${p.agenda_url ? 'target="_blank" rel="noopener"' : ''}>📅 Agendar meu horário</a>`)
       : breve ? (avisar ? '<span class="chip chip-ok">✓ Você vai ser avisada primeiro</span>' : `<button class="btn btn-terra btn-p" data-avisar="${p.id}">🔔 Quero ser avisada</button>`)
-      : `<button class="btn btn-terra btn-p" data-desbloquear="${p.id}">${ic('zap')} Quero agendar</button>`;
-    return `<div class="card servico-card"><div class="serv-foto"><img src="${esc(p.capa_url)}" alt="" loading="lazy">${estrela()}${faixas(2)}<span class="chip ${tem ? 'chip-ok' : breve ? 'chip-breve' : 'chip-terra'}">${tem ? 'Comprado' : breve ? 'Em breve' : esc(p.selo || '')}</span></div>
-      <div class="serv-corpo"><small class="serv-selo">${esc(p.selo || '')}${p.sub ? ' · ' + esc(p.sub) : ''}</small><h3>${esc(p.nome)}</h3><p>${esc(p.descricao || '')}</p>
-        ${(p.aprende || []).length ? `<ul class="lista">${p.aprende.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-        <div class="pe">${!breve && p.preco ? `<b class="poppins" style="font-size:20px;color:var(--creme-titulo)">${brl(oferta(p).preco)}</b>` : '<span></span>'}${acao}</div></div></div>`;
+      : `<button class="btn btn-terra btn-p" data-desbloquear="${p.id}">${ic('zap')} ${ehServico(p) ? 'Quero agendar' : 'Comprar'}</button>`;
+    const preco = !breve && p.preco ? `<b class="ex-preco">${brl(of.preco)}</b>` : '';
+    return `<details class="ex-linha"><summary><img src="${esc(p.capa_url)}" alt="" loading="lazy"><div class="ex-tit"><b>${esc(p.nome)}</b><small>${esc(p.selo || '')}${p.sub ? ' · ' + esc(p.sub) : ''}</small></div>
+        <span class="chip ${tem ? 'chip-ok' : breve ? 'chip-breve' : 'chip-terra'}">${tem ? 'Comprado' : breve ? 'Em breve' : 'Disponível'}</span>${preco}<span class="ex-seta">${ic('seta', 'width="18"')}</span></summary>
+      <div class="ex-corpo"><p>${esc(p.descricao || '')}</p>${(p.aprende || []).length ? `<ul class="lista">${p.aprende.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}<div class="ex-acao">${acao}</div></div></details>`;
+  }
+  function blocoExtras(lista, titulo, sub) {
+    return lista.length ? `<section class="secao"><div class="secao-cab"><div><h2>${titulo}</h2>${sub ? `<div class="meta">${sub}</div>` : ''}</div></div><div class="ex-lista">${lista.map(linhaExtra).join('')}</div></section>` : '';
   }
   function pgPerfil() {
     const meus = S.produtos.filter(p => p.id !== 'gratis' && S.acessos.has(p.id));
@@ -395,7 +425,7 @@
     PR.lista = v.data || [];
     PR.textos = Object.fromEntries((t.data || []).map(x => [x.prompt_id, x.texto]));
   }
-  const promptLivre = x => x.id in PR.textos;
+  const promptLivre = x => x.id in PR.textos && (!S.simula || (x.publicado && (!x.produto_id || S.acessos.has(x.produto_id))));
   // Seções da página (ordem = ordem na tela). Cada uma vira uma faixa que roda pro lado.
   const SECOES = [
     ['modelos', '🎨 Modelos de portfólio', 'Escolha o estilo, veja o site no ar e copie o prompt.', '#D87058', '🎨'],
@@ -526,7 +556,7 @@
         ${(p.aprende || []).length ? `<h4>O que você aprende</h4><ul class="lista">${p.aprende.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${aulas.length ? `<h4>${aulas.length} aulas · com ${esc(p.professora)}</h4><div class="aulas-prev">${aulas.map(a => `<div><span>${esc(a.titulo)}</span><span>${dur(a.duracao_seg)}</span></div>`).join('')}</div>` : ''}
         ${breve ? '' : `<div class="valor">${of.aluna ? `<small style="text-decoration:line-through;font-size:16px">${brl(p.preco)}</small>` : ''}<b>${brl(of.preco)}</b><small>${of.aluna ? '30% OFF por você já ser aluna' : 'ou parcelado no cartão'}</small></div>`}
-        <div class="acoes">${breve ? (ehServico(p) && !S.interesses.has(p.id) ? `<button class="btn btn-terra" data-avisar="${p.id}" data-fechar>🔔 Quero ser avisada</button>` : '') : of.url ? `<a class="btn btn-terra" href="${esc(of.url)}" target="_blank" rel="noopener">${ic('zap')} Comprar e desbloquear</a>` : `<button class="btn btn-terra" disabled title="Link de compra ainda não cadastrado">${ic('zap')} Link de compra em breve</button>`}<button class="btn btn-fantasma" data-fechar>Agora não</button></div>
+        <div class="acoes">${breve ? (!S.interesses.has(p.id) ? `<button class="btn btn-terra" data-avisar="${p.id}" data-fechar>🔔 Quero ser avisada</button>` : '') : of.url ? `<a class="btn btn-terra" href="${esc(of.url)}" target="_blank" rel="noopener">${ic('zap')} Comprar e desbloquear</a>` : `<button class="btn btn-terra" disabled title="Link de compra ainda não cadastrado">${ic('zap')} Link de compra em breve</button>`}<button class="btn btn-fantasma" data-fechar>Agora não</button></div>
         <p class="nota">Compre com o mesmo e-mail desta conta (${esc(S.user.email)}). Pagamento seguro pela Kiwify; liberou, aparece colorido aqui.</p>
       </div></div>`;
     document.body.appendChild(v);
@@ -591,7 +621,7 @@
       <div class="duas" style="margin-top:18px"><div class="card"><h3>Alunas por módulo</h3><div class="barras-adm">${S.produtos.filter(p => porProd[p.id]).map(p => `<div class="l"><span>${esc(p.nome)}</span><div class="b"><i style="width:${porProd[p.id] / maxP * 100}%"></i></div><span>${porProd[p.id]}</span></div>`).join('')}</div></div>
         <div class="card"><h3>Vendas sem módulo ligado</h3><p>Produtos vendidos que ainda não liberam nada na Central. Ligue na tabela <b>produtos</b> (coluna nomes_externos).</p>
           ${Object.keys(semLigacao).length ? Object.entries(semLigacao).map(([n, q]) => `<p>• ${esc(n)} <b style="color:#fff">(${q})</b></p>`).join('') : '<p style="color:#86efac">Tudo ligado ✓</p>'}
-          ${S.produtos.filter(ehServico).length ? `<h3 style="margin-top:16px">🔔 Lista de espera</h3>${S.produtos.filter(ehServico).map(p => `<p>• ${esc(p.nome)}: <b style="color:#fff">${(A.interesses || []).filter(x => x.produto_id === p.id).length}</b> querem ser avisadas</p>`).join('')}` : ''}</div></div>
+          ${S.produtos.some(p => p.status === 'em-breve') ? `<h3 style="margin-top:16px">🔔 Lista de espera</h3>${S.produtos.filter(p => p.status === 'em-breve').map(p => `<p>• ${esc(p.nome)}: <b style="color:#fff">${(A.interesses || []).filter(x => x.produto_id === p.id).length}</b> querem ser avisadas</p>`).join('')}` : ''}</div></div>
       <div class="abas-prompt" style="margin-top:26px">${abas.map(([k, t]) => `<button data-aba-adm="${k}" class="${A.aba === k ? 'on' : ''}">${t}</button>`).join('')}<button class="enviar" data-recarregar-adm>↻ Atualizar</button></div>
       <div style="margin-top:16px">${corpo}</div></div>`;
   }
@@ -643,7 +673,11 @@
       S.notas[id] = texto; document.getElementById('notaSalva').textContent = '✓ salva agora'; toast('Anotação salva'); return;
     }
     if ((el = q('[data-copiar-prompt]'))) { navigator.clipboard?.writeText(document.getElementById('materiais').dataset.prompt || ''); toast('Prompt copiado! Cola no Claude.'); return; }
+    if ((el = q('[data-sim-abrir]'))) { abrirSimulacao(); return; }
+    if ((el = q('[data-sim-ok]'))) { entrarSimulacao([...document.querySelectorAll('.simP:checked')].map(c => c.value)); return; }
+    if ((el = q('[data-sim-sair]'))) { sairSimulacao(); return; }
     if ((el = q('[data-avisar]'))) {
+      if (S.simula) { toast('Na visão de aluna isso não salva nada 😉'); return; }
       const id = el.dataset.avisar; el.disabled = true;
       const { error } = await sb.from('interesses').insert({ email: (S.user.email || '').toLowerCase(), produto_id: id });
       if (error && error.code !== '23505') { el.disabled = false; toast('Não consegui salvar agora. Tenta de novo daqui a pouco.'); return; }
@@ -710,7 +744,7 @@
     const [r, id] = rotaAtual();
     const pg = { home: pgHome, minhas: pgMinhas, continuar: pgContinuar, gratis: pgGratis, loja: pgLoja, prompts: pgPrompts, perfil: pgPerfil, suporte: pgSuporte, admin: pgAdmin, breve: () => id === 'prompts' ? pgPrompts() : pgBreve(id), produto: () => pgProduto(id), aula: () => pgAula(id) }[r] || pg404;
     const y = scrollY;
-    document.getElementById('app').innerHTML = pg();
+    document.getElementById('app').innerHTML = faixaSimulacao() + pg();
     menu(r === 'produto' || r === 'aula' ? 'minhas' : r === 'breve' ? (id === 'prompts' ? 'prompts' : 'breve/' + id) : r);
     if (rolarTopo) scrollTo(0, 0); else scrollTo(0, y);
     if (document.getElementById('carrossel')) irSlide(rolarTopo ? 0 : slideAtual);
