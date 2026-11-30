@@ -6,7 +6,7 @@
 // Segurança: a Kiwify assina o corpo com o token do webhook (HMAC-SHA1 no ?signature=).
 // Deploy SEM verificação de JWT (quem chama é a Kiwify, não uma aluna logada).
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 
 const APROVA = new Set(['order_approved', 'order_paid', 'paid', 'approved', 'subscription_renewed']);
 const REMOVE = new Set(['order_refunded', 'refunded', 'chargeback', 'chargedback', 'order_chargedback', 'subscription_canceled']);
@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
 
   // Sem token configurado ainda: recusa tudo (nada libera sem a tranca).
   if (!(await assinaturaConfere(corpo, assinatura, token))) {
-    await db.from('kiwify_eventos').insert({ evento: 'recusado', resultado: token ? 'RECUSADO: assinatura inválida' : 'RECUSADO: falta o KIWIFY_TOKEN nos secrets', payload: { corpo: corpo.slice(0, 2000) } });
+    // Não grava nada: senão qualquer um lotaria o banco mandando lixo pra cá.
     return new Response('nao autorizado', { status: 401 });
   }
 
@@ -78,8 +78,9 @@ Deno.serve(async (req) => {
   const { email, nome, evento, status, produtoKiw, produtoNome } = garimpar(dados);
   const registrar = (resultado: string) => db.from('kiwify_eventos').insert({ evento: evento || status, email, produto_kiw: produtoKiw, produto_nome: produtoNome, nome, resultado, payload: dados });
 
-  const aprovou = APROVA.has(evento) || APROVA.has(status);
+  // Reembolso/estorno vence: se o aviso disser as duas coisas, tira o acesso.
   const removeu = REMOVE.has(evento) || REMOVE.has(status);
+  let aprovou = !removeu && (APROVA.has(evento) || APROVA.has(status));
 
   if (!email) { await registrar('ignorado: sem e-mail'); return new Response('ok'); }
   if (!aprovou && !removeu) { await registrar(`ignorado: "${evento || status}" não mexe em acesso`); return new Response('ok'); }
@@ -93,6 +94,11 @@ Deno.serve(async (req) => {
   const pedido = String(dados.order_ref || dados.order_id || dados.id || '').trim(); // order_ref = o código curto que aparece na Kiwify
   const centavos = Number(dados?.Commissions?.charge_amount ?? dados?.Commissions?.product_base_price ?? NaN);
   const liquidoC = Number(dados?.Commissions?.my_commission ?? NaN), taxaC = Number(dados?.Commissions?.kiwify_fee ?? NaN);
+  // Aviso repetido de "aprovada" de um pedido que já foi reembolsado não religa o acesso.
+  if (pedido && aprovou) {
+    const { data: antes } = await db.from('vendas').select('status').eq('plataforma', 'kiwify').eq('venda_id', pedido).maybeSingle();
+    if (antes && REMOVE.has(String(antes.status || '').toLowerCase())) { await registrar('ignorado: aprovação repetida de pedido já reembolsado'); return new Response('ok'); }
+  }
   if (pedido) {
     await db.from('vendas').upsert({
       plataforma: 'kiwify', venda_id: pedido, data: new Date().toISOString(), email,

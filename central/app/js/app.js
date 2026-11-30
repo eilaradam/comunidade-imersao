@@ -115,6 +115,10 @@
       modulos: (p.modulos || []).sort((a, b) => a.ordem - b.ordem).map(m => ({ ...m, aulas: (m.aulas || []).filter(a => a.publicada !== false).sort((a, b) => a.ordem - b.ordem) })),
     }));
     S.admin = !!(adm.data && adm.data.length);
+    // links protegidos (sql 020): 30% OFF só pra aluna, agenda só pra quem comprou
+    const [la, lg] = await Promise.all([sb.from('produtos_aluna').select('*'), sb.from('produtos_agenda').select('*')]);
+    (la.data || []).forEach(x => { const p = S.produtos.find(k => k.id === x.produto_id); if (p) p.checkout_aluna_url = x.checkout_aluna_url; });
+    (lg.data || []).forEach(x => { const p = S.produtos.find(k => k.id === x.produto_id); if (p) p.agenda_url = x.agenda_url; });
     S.acessos = new Set((ac.data || []).filter(x => x.ativo).map(x => x.produto_id));
     S.prog = Object.fromEntries((pr.data || []).map(x => [x.aula_id, x]));
     S.notas = Object.fromEntries((an.data || []).map(x => [x.aula_id, x.texto]));
@@ -130,7 +134,7 @@
     [/invalid login credentials/i, 'E-mail ou senha incorretos.'],
     [/email not confirmed/i, 'Falta confirmar o seu e-mail: abra o e-mail que mandamos e clique no link.'],
     [/already registered|already been registered|user already exists/i, 'Já existe uma conta com esse e-mail. Clique em "Entrar" (ou em "Esqueci minha senha").'],
-    [/password should be at least|weak password/i, 'A senha precisa ter pelo menos 6 caracteres.'],
+    [/password should be at least|weak password/i, 'A senha precisa ter pelo menos 8 caracteres.'],
     [/rate limit|too many/i, 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.'],
     [/invalid email|unable to validate email/i, 'Confira o e-mail digitado.'],
   ];
@@ -144,7 +148,7 @@
       criar: `<label class="campo"><span>Seu nome</span><input id="cNome" required autocomplete="name" placeholder="Como você quer ser chamada"></label>
         <label class="campo"><span>Seu e-mail</span><input id="cEmail" type="email" required autocomplete="email" placeholder="o mesmo da sua compra, se já comprou"></label>
         <label class="campo"><span>Seu @ do Instagram</span><input id="cIg" autocomplete="off" placeholder="@seuperfil"></label>
-        <label class="campo"><span>Crie uma senha</span><input id="cSenha" type="password" required minlength="6" autocomplete="new-password" placeholder="mínimo 6 caracteres"></label>
+        <label class="campo"><span>Crie uma senha</span><input id="cSenha" type="password" required minlength="8" autocomplete="new-password" placeholder="mínimo 8 caracteres"></label>
         <button class="btn btn-terra cad-bt" type="submit">Criar minha conta grátis</button>`,
       entrar: `<label class="campo"><span>Seu e-mail</span><input id="cEmail" type="email" required autocomplete="email"></label>
         <label class="campo"><span>Sua senha</span><input id="cSenha" type="password" required autocomplete="current-password"></label>
@@ -152,7 +156,7 @@
         <button type="button" class="link-esqueci" data-modo="esqueci">Esqueci minha senha</button>`,
       esqueci: `<label class="campo"><span>Seu e-mail</span><input id="cEmail" type="email" required autocomplete="email"></label>
         <button class="btn btn-terra cad-bt" type="submit">Receber link pra criar nova senha</button>`,
-      novaSenha: `<label class="campo"><span>Nova senha</span><input id="cSenha" type="password" required minlength="6" autocomplete="new-password" placeholder="mínimo 6 caracteres"></label>
+      novaSenha: `<label class="campo"><span>Nova senha</span><input id="cSenha" type="password" required minlength="8" autocomplete="new-password" placeholder="mínimo 8 caracteres"></label>
         <button class="btn btn-terra cad-bt" type="submit">Salvar nova senha</button>`,
     };
     const titulo = { criar: 'Crie sua conta na Central.', entrar: 'Que bom te ver de volta.', esqueci: 'Vamos criar uma senha nova.', novaSenha: 'Escolha sua nova senha.' }[modoEntrada];
