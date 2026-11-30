@@ -202,6 +202,7 @@
     const breve = S.admin ? '<span class="bolinha" style="background:var(--creme);color:#1B1B1B">prévia</span>' : '<span class="bolinha" style="background:var(--sup2);color:var(--texto2)">em breve</span>';
     document.getElementById('menu').innerHTML = `
       <div class="marca-linha"><a href="#/home" class="marca">${estrela().replace('class="estrela ', 'style="color:#D87058" class="')}<div><b>Central<br>da Lara</b><small>área das alunas</small></div></a></div>
+      <div class="menu-ferr"><button data-busca title="Buscar (⌘K)">🔎 <span>Buscar</span><kbd>⌘K</kbd></button><button data-sino title="Avisos">🔔<i class="sino-n" hidden></i></button></div>
       <nav>
         ${item('home', 'home', 'Home')}
         ${item('minhas', 'aulas', 'Minhas aulas')}
@@ -209,11 +210,13 @@
         ${item('gratis', 'gratis', 'Aulas gratuitas')}
         ${item('loja', 'loja', 'Loja de aulas')}
         ${item('prompts', 'prompts', 'Prompts', '<span class="bolinha">novo</span>')}
+        ${item('comunidade', 'comu', 'Comunidade')}
+        ${item('lives', 'continuar', 'Lives')}
+        ${item('indica', 'elo', 'Leva Junto')}
         <div class="grupo">Em breve</div>
-        ${item('breve/comunidade', 'comu', 'Comunidade', breve)}
         ${item('breve/vagas', 'vagas', 'Oportunidades', breve)}
-        ${item('breve/indica', 'elo', 'Leva Junto', breve)}
         <div class="grupo">Ajuda</div>
+        <a href="javascript:void 0" data-tour="0">${ic('gratis')}<span>Comece por aqui</span></a>
         ${item('suporte', 'suporte', 'Suporte')}
         ${S.admin ? item('admin', 'admin', 'Admin') : ''}
         ${S.admin ? `<a href="javascript:void 0" data-sim-abrir>${ic('teatro')}<span>Ver como aluna</span></a>` : ''}
@@ -283,11 +286,13 @@
     });
     const carrossel = `<div class="carrossel" id="carrossel"><div class="slides">${slides.join('')}</div>
       ${slides.length > 1 ? `<button class="seta-c esq" data-slide="-1" aria-label="Anterior">${ic('anterior')}</button><button class="seta-c dir" data-slide="1" aria-label="Próximo">${ic('proxima')}</button><div class="pontos">${slides.map((_, i) => `<i data-ponto="${i}" class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>` : ''}</div>`;
+    const lv = X.lives && proximas()[0];
+    const liveSec = lv ? `<section class="secao"><div class="secao-cab"><div><h2>Próxima live</h2></div><a class="ver-tudo" href="#/lives">Agenda ${ic('proxima', 'width="14"')}</a></div><div class="lives">${cardLive(lv)}</div></section>` : '';
     const contSec = cont.length ? `<section class="secao"><div class="secao-cab"><div><h2>Continuar assistindo</h2></div></div><div class="trilho">${cont.map(a => cardLand(a)).join('')}</div></section>` : '';
     const gratisSec = gratis && totalAulas(gratis) ? `<section class="secao"><div class="secao-cab"><div><h2>Aulas gratuitas <span class="chip chip-terra">Grátis</span></h2><div class="meta">Liberadas pra todo mundo que tem conta</div></div><a class="ver-tudo" href="#/gratis">Ver todas ${ic('proxima', 'width="14"')}</a></div>
       <div class="trilho">${listaAulas(gratis).map(a => cardLand(a, S.prog[a.id]?.concluida ? 'Assistida' : 'Grátis')).join('')}</div></section>` : '';
     const titulo = t => `<h3 class="poppins" style="margin-top:56px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">${t}</h3>`;
-    return `<div class="pagina">${carrossel}${contSec}${meus.map(secaoProduto).join('')}${gratisSec}
+    return `<div class="pagina">${carrossel}${liveSec}${contSec}${meus.map(secaoProduto).join('')}${gratisSec}
       ${bloqueados.length ? titulo('Pra você ir além') + bloqueados.map(secaoProduto).join('') : ''}
       ${blocoExtras(servicos, 'Com a Lara <span class="chip chip-terra">Individual</span>', 'Só você e eu, olhando pro seu caso')}
       ${blocoExtras(materiais, 'Contratos e materiais', 'Pra usar hoje, sem precisar de curso')}
@@ -300,7 +305,7 @@
     if (!temAcesso(id)) { setTimeout(() => abrirModal(id), 50); return pgHome(); }
     return `<div class="pagina">
       ${p.banner_url ? `<div class="hero-banner"><img src="${esc(p.banner_url)}" alt="${esc(p.nome)}"></div>` : `<div class="hero-prod"><img src="${esc(p.capa_url)}" alt=""><span class="chip chip-ok" style="align-self:flex-start">${esc(p.selo || 'Liberado')}</span><h1>${esc(p.nome)}</h1><div style="color:#d4d4d8;max-width:560px">${esc(p.descricao || '')}</div></div>`}
-      <div class="prog-geral solta"><div class="barra"><i style="width:${pct(p)}%"></i></div><span>${feitasDe(p)} de ${totalAulas(p)} aulas · ${pct(p)}%</span></div>
+      <div class="prog-geral solta"><div class="barra"><i style="width:${pct(p)}%"></i></div><span>${feitasDe(p)} de ${totalAulas(p)} aulas · ${pct(p)}%</span>${totalAulas(p) ? (pct(p) === 100 ? `<button class="btn btn-terra btn-p" data-certificado="${p.id}">🎓 Pegar meu certificado</button>` : `<small class="cert-dica">🎓 Conclua todas as aulas pra ganhar o certificado</small>`) : ''}</div>
       ${p.modulos.length ? p.modulos.map((m, i) => `<div class="modulo-bloco ${i === 0 || (pctMod(m) < 100 && pctMod(m) > 0) ? 'aberto' : ''}">
         <header data-toggle><img src="${esc(m.foto_url || p.capa_url)}" alt=""><div><small>MÓDULO ${String(i + 1).padStart(2, '0')}</small><h3>${esc(m.titulo)}</h3><small>${m.aulas.length} aulas · ${pctMod(m)}% concluído</small></div><span class="seta">${ic('seta', 'width="20"')}</span></header>
         <div class="linhas">${m.aulas.map((a, j) => `<div class="linha-aula" data-aula="${a.id}"><span class="n">${j + 1}</span><span class="t">${esc(a.titulo)}</span><span class="d">${dur(a.duracao_seg)}</span><span class="check ${S.prog[a.id]?.concluida ? 'on' : ''}" data-check="${a.id}"></span></div>`).join('')}</div></div>`).join('')
@@ -552,6 +557,191 @@
     : `<div class="pagina"><h1 class="titulo-pag">${esc(NOMES_BREVE[id] || 'Em breve')}</h1><div class="card" style="margin-top:20px;max-width:640px;text-align:center;padding:40px">${estrela().replace('class="estrela ', 'style="width:60px;color:var(--terra);margin:0 auto" class="')}<h3 style="margin-top:14px">Chegando em breve</h3><p>Essa parte da Central está sendo construída. Você vai receber um aviso quando abrir.</p></div></div>`;
   const pg404 = () => `<div class="pagina"><h1 class="titulo-pag">Página não encontrada</h1><a class="btn btn-terra" style="margin-top:16px" href="#/home">Voltar pra Home</a></div>`;
 
+  /* ══ RECURSOS NOVOS (018): comece por aqui · sininho · busca · lives · comunidade · certificado · Leva Junto ══ */
+  const SITE = 'https://eilaradam.github.io/central-alunas/';
+  const X = { avisos: null, lives: null, links: {}, canais: null, posts: {}, canal: 'geral', curtidas: {}, minhas: new Set(), certs: {} };
+  const horaBR = d => new Date(d).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const linkSeguro = u => /^(https:\/\/|#\/)/.test(u || '') ? u : '#';
+  const fecharVeus = () => document.querySelectorAll('.veu').forEach(v => v.remove());
+  function veu(html, cls = 'modal-envio') {
+    fecharVeus();
+    const v = document.createElement('div'); v.className = 'veu';
+    v.innerHTML = `<div class="modal ${cls}" role="dialog"><div class="corpo"><button class="fechar" data-fechar>✕</button>${html}</div></div>`;
+    document.body.appendChild(v);
+    v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-fechar]')) v.remove(); });
+    return v;
+  }
+  const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+  const ler = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+
+  /* Comece por aqui: aparece sozinho na 1ª vez; depois fica no menu */
+  const PASSOS = [
+    ['👋', 'Bem-vinda à Central', 'Aqui fica tudo o que eu ensino: seus módulos, as aulas gratuitas, os prompts e a comunidade. O que você ainda não tem aparece em preto e branco.'],
+    ['▶️', 'Comece pelas suas aulas', 'Em <b>Minhas aulas</b> estão os módulos que você comprou. Marque cada aula como concluída: seu progresso fica salvo e, no fim, você ganha o certificado.'],
+    ['✨', 'Prompts prontos', 'Na aba <b>Prompts</b> você copia e cola no Claude. Os modelos de portfólio têm prévia: escolhe o estilo e copia o prompt.'],
+    ['💬', 'Comunidade e lives', 'Tire dúvidas no <b>#dúvidas</b>, conte suas vitórias e fique de olho no 🔔 sininho: é por ele que eu aviso de aula nova e de live.'],
+    ['📱', 'Salve no celular', 'No iPhone: abra no Safari, toque em compartilhar e em <b>Adicionar à Tela de Início</b>. No Android: menu ⋮ e <b>Adicionar à tela inicial</b>. Vira um app!'],
+  ];
+  function comeceAqui(i = 0) {
+    const [e, t, txt] = PASSOS[i];
+    veu(`<div class="tour"><div class="tour-ic">${e}</div><small>${i + 1} de ${PASSOS.length}</small><h2>${t}</h2><p>${txt}</p>
+      <div class="tour-pontos">${PASSOS.map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="acoes">${i ? `<button class="btn btn-fantasma" data-tour="${i - 1}">Voltar</button>` : ''}${i < PASSOS.length - 1 ? `<button class="btn btn-terra" data-tour="${i + 1}">Próximo</button>` : '<button class="btn btn-terra" data-fechar>Começar 🚀</button>'}</div></div>`);
+    guardar('central-tour-' + S.user.id, '1');
+  }
+
+  /* Sininho */
+  async function carregarAvisos() { const { data } = await sb.from('avisos').select('*').order('criado_em', { ascending: false }).limit(30); X.avisos = data || []; }
+  const naoLidos = () => { const visto = ler('central-avisos-' + S.user.id) || '1970'; return (X.avisos || []).filter(a => a.criado_em > visto).length; };
+  async function abrirSininho() {
+    if (!X.avisos) await carregarAvisos();
+    guardar('central-avisos-' + S.user.id, new Date().toISOString());
+    veu(`<h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">🔔 Avisos</h2>
+      ${S.admin ? `<details class="adm-novo"><summary>+ Novo aviso (vai pro sininho de todas)</summary>
+        <label class="campo"><span>Título</span><input id="avT" maxlength="120"></label><label class="campo"><span>Texto (opcional)</span><textarea id="avX" class="notas" maxlength="1000" style="min-height:70px"></textarea></label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><label class="campo" style="flex:2"><span>Link (opcional: https://… ou #/aula/…)</span><input id="avL"></label><label class="campo" style="flex:1"><span>Pra quem</span><select id="avP"><option value="">Todas as contas</option>${S.produtos.filter(ehCurso).map(p => `<option value="${p.id}">Só quem tem ${esc(p.nome)}</option>`).join('')}</select></label></div>
+        <button class="btn btn-terra btn-p" data-aviso-salvar>Publicar aviso</button></details>` : ''}
+      <div class="avisos">${(X.avisos || []).map(a => `<div class="aviso-it"><small>${dataBR(a.criado_em)}${a.produto_id ? ' · ' + esc(produto(a.produto_id)?.nome || '') : ''}</small><b>${esc(a.titulo)}</b>${a.texto ? `<p>${esc(a.texto)}</p>` : ''}${a.link ? `<a href="${esc(linkSeguro(a.link))}" ${a.link.startsWith('http') ? 'target="_blank" rel="noopener"' : ''} data-fechar>Abrir →</a>` : ''}${S.admin ? `<button class="pv-ver" data-aviso-apagar="${a.id}">apagar</button>` : ''}</div>`).join('') || '<p style="color:var(--texto2)">Nenhum aviso por enquanto.</p>'}</div>`);
+    pintarSino();
+  }
+  function pintarSino() { const n = naoLidos(); document.querySelectorAll('.sino-n').forEach(el => { el.textContent = n; el.hidden = !n; }); }
+
+  /* Busca geral (⌘K) */
+  function abrirBusca() {
+    if (!PR.lista) carregarPrompts().then(() => filtrarBusca());
+    veu(`<input id="buscaG" class="adm-busca" style="width:100%" placeholder="Buscar aula, prompt, módulo ou página…" autocomplete="off"><div id="buscaR" class="busca-r"></div>`, 'modal-busca');
+    const i = document.getElementById('buscaG'); i.focus(); i.addEventListener('input', filtrarBusca); filtrarBusca();
+  }
+  function filtrarBusca() {
+    const i = document.getElementById('buscaG'), box = document.getElementById('buscaR'); if (!i || !box) return;
+    const q = i.value.trim().toLowerCase();
+    const paginas = [['Minhas aulas', '#/minhas'], ['Aulas gratuitas', '#/gratis'], ['Prompts', '#/prompts'], ['Comunidade', '#/comunidade'], ['Lives', '#/lives'], ['Loja', '#/loja'], ['Leva Junto', '#/indica'], ['Suporte', '#/suporte'], ['Meu perfil', '#/perfil']].map(([t, h]) => ({ t, h, tipo: 'Página' }));
+    const aulas = S.produtos.flatMap(p => listaAulas(p).map(a => ({ t: a.titulo, sub: p.nome + ' · ' + a.mod.titulo, h: '#/aula/' + a.id, tipo: temAcesso(p.id) || a.gratis ? 'Aula' : '🔒 Aula' })));
+    const prods = S.produtos.filter(p => p.id !== 'gratis').map(p => ({ t: p.nome, sub: p.selo || '', h: temAcesso(p.id) && ehCurso(p) ? '#/produto/' + p.id : '#/loja', tipo: 'Módulo' }));
+    const prs = (PR.lista || []).map(x => ({ t: x.titulo, sub: x.descricao || '', h: '#/prompts', tipo: promptLivre(x) ? 'Prompt' : '🔒 Prompt', pid: x.id }));
+    const tudo = [...paginas, ...prods, ...aulas, ...prs];
+    const res = q ? tudo.filter(r => (r.t + ' ' + (r.sub || '')).toLowerCase().includes(q)).slice(0, 30) : paginas;
+    box.innerHTML = res.map(r => `<a href="${r.h}" data-fechar ${r.pid ? `data-busca-prompt="${r.pid}"` : ''}><span class="chip chip-lock">${esc(r.tipo)}</span><b>${esc(r.t)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</a>`).join('') || '<p style="color:var(--texto2);padding:12px">Nada encontrado.</p>';
+  }
+
+  /* Lives */
+  async function carregarLives() {
+    const [l, k] = await Promise.all([sb.from('lives').select('*').order('quando'), sb.from('lives_link').select('*')]);
+    X.lives = l.data || []; X.links = Object.fromEntries((k.data || []).map(x => [x.live_id, x.link]));
+  }
+  const proximas = () => (X.lives || []).filter(l => new Date(l.quando) > Date.now() - 3 * 3600e3);
+  function cardLive(l) {
+    const p = l.produto_id && produto(l.produto_id), link = X.links[l.id], falta = new Date(l.quando) - Date.now();
+    const dias = Math.floor(falta / 864e5), horas = Math.floor(falta % 864e5 / 36e5);
+    const quanto = falta <= 0 ? '<b class="ao-vivo">● AO VIVO</b>' : dias ? `faltam ${dias}d ${horas}h` : `faltam ${horas}h ${Math.floor(falta % 36e5 / 6e4)}min`;
+    return `<div class="card live-card"><div class="live-data"><b>${new Date(l.quando).getDate()}</b><small>${new Date(l.quando).toLocaleDateString('pt-BR', { month: 'short' })}</small></div>
+      <div style="flex:1;min-width:0"><small style="color:var(--terra);font-weight:700">${horaBR(l.quando)} · ${quanto}</small><h3>${esc(l.titulo)}</h3>${l.descricao ? `<p>${esc(l.descricao)}</p>` : ''}${p ? `<span class="chip chip-lock">${esc(p.nome)}</span>` : '<span class="chip chip-terra">Aberta</span>'}</div>
+      <div>${link ? `<a class="btn btn-terra btn-p" href="${esc(linkSeguro(link))}" target="_blank" rel="noopener">Entrar na live</a>` : p ? `<button class="btn btn-terra btn-p" data-desbloquear="${p.id}">🔒 Libera com o módulo</button>` : '<small style="color:var(--texto2)">link em breve</small>'}${S.admin ? `<br><button class="pv-ver" data-live-apagar="${l.id}">apagar</button>` : ''}</div></div>`;
+  }
+  function pgLives() {
+    if (!X.lives) { carregarLives().then(() => render(false)); return '<div class="pagina"><h1 class="titulo-pag">Lives</h1><p class="sub-pag">Carregando…</p></div>'; }
+    const prox = proximas(), passadas = (X.lives || []).filter(l => !prox.includes(l)).reverse().slice(0, 10);
+    return `<div class="pagina"><h1 class="titulo-pag">Agenda de lives</h1><p class="sub-pag">Os encontros ao vivo. O link aparece aqui na hora da live.</p>
+      ${S.admin ? `<details class="adm-novo card" style="margin-top:18px"><summary>+ Marcar live</summary>
+        <label class="campo"><span>Título</span><input id="lvT" maxlength="140"></label><label class="campo"><span>Descrição (opcional)</span><input id="lvD" maxlength="1000"></label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><label class="campo" style="flex:1"><span>Dia e hora</span><input id="lvQ" type="datetime-local"></label><label class="campo" style="flex:2"><span>Link (https://… Zoom, Meet, YouTube)</span><input id="lvL"></label>
+        <label class="campo" style="flex:1"><span>Pra quem</span><select id="lvP"><option value="">Todas as contas</option>${S.produtos.filter(ehCurso).map(p => `<option value="${p.id}">Só quem tem ${esc(p.nome)}</option>`).join('')}</select></label></div>
+        <button class="btn btn-terra btn-p" data-live-salvar>Salvar live</button></details>` : ''}
+      <div class="lives">${prox.map(cardLive).join('') || '<div class="card" style="margin-top:18px;text-align:center;padding:30px"><h3>Nenhuma live marcada</h3><p>Quando tiver, aparece aqui e no 🔔 sininho.</p></div>'}</div>
+      ${passadas.length ? `<h3 class="poppins" style="margin-top:36px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">Já aconteceram</h3><div class="lives">${passadas.map(cardLive).join('')}</div>` : ''}</div>`;
+  }
+
+  /* Comunidade */
+  async function carregarCanais() { const { data } = await sb.from('canais').select('*').order('ordem'); X.canais = data || []; }
+  async function carregarPosts(c) {
+    const { data } = await sb.from('posts').select('*').eq('canal', c).order('criado_em', { ascending: false }).limit(150);
+    X.posts[c] = data || [];
+    const ids = X.posts[c].map(p => p.id);
+    if (ids.length) { const { data: cu } = await sb.from('curtidas').select('post_id, user_id').in('post_id', ids); (cu || []).forEach(x => { X.curtidas[x.post_id] = (X.curtidas[x.post_id] || 0) + 1; if (x.user_id === S.user.id) X.minhas.add(x.post_id); }); }
+  }
+  const podeVerCanal = c => !c.produto_id || temAcesso(c.produto_id);
+  const podePostar = c => podeVerCanal(c) && (!c.so_admin_posta || S.admin) && (!c.so_alunas || S.admin || ehAluna());
+  function cardPost(p, respostas) {
+    const meu = p.user_id === S.user.id;
+    return `<div class="post-c"><div class="av-letra">${esc((p.autor_nome || '?').slice(0, 1).toUpperCase())}</div><div style="flex:1;min-width:0">
+      <div class="post-cab"><b>${esc(p.autor_nome || 'Aluna')}</b>${p.autor_arroba ? `<small>@${esc(String(p.autor_arroba).replace(/^@/, ''))}</small>` : ''}<small>· ${horaBR(p.criado_em)}</small></div>
+      <p class="post-txt">${esc(p.texto)}</p>
+      <div class="post-acoes"><button data-curtir="${p.id}" class="${X.minhas.has(p.id) ? 'on' : ''}">♥ ${X.curtidas[p.id] || ''}</button>${respostas ? `<button data-responder="${p.id}">💬 Responder${respostas.length ? ' (' + respostas.length + ')' : ''}</button>` : ''}${meu || S.admin ? `<button data-post-apagar="${p.id}">apagar</button>` : ''}${S.admin && !meu ? `<button data-bloquear="${p.user_id}">silenciar</button>` : ''}</div>
+      ${respostas ? `<div class="respostas">${respostas.slice().reverse().map(r => cardPost(r, null)).join('')}<div class="resp-form" id="rf-${p.id}" hidden><textarea class="notas" maxlength="2000" placeholder="Sua resposta…" style="min-height:60px"></textarea><button class="btn btn-terra btn-p" data-enviar-resp="${p.id}">Responder</button></div></div>` : ''}</div></div>`;
+  }
+  function pgComunidade() {
+    if (!X.canais) { carregarCanais().then(() => render(false)); return '<div class="pagina"><h1 class="titulo-pag">Comunidade</h1><p class="sub-pag">Carregando…</p></div>'; }
+    const c = X.canais.find(k => k.id === X.canal) || X.canais[0]; if (!c) return '<div class="pagina"><h1 class="titulo-pag">Comunidade</h1><p class="sub-pag">A comunidade está sendo preparada.</p></div>';
+    X.canal = c.id;
+    if (podeVerCanal(c) && !X.posts[c.id]) { carregarPosts(c.id).then(() => render(false)); }
+    const lista = X.posts[c.id] || [];
+    const raiz = lista.filter(p => !p.parent_id), filhas = id => lista.filter(p => p.parent_id === id);
+    const motivo = !podeVerCanal(c) ? '' : c.so_admin_posta && !S.admin ? 'Só a Lara posta aqui. Você pode responder.' : c.so_alunas && !ehAluna() && !S.admin ? 'Pra postar aqui você precisa ter um módulo. Você pode ler e se inspirar!' : '';
+    return `<div class="pagina"><h1 class="titulo-pag">Comunidade</h1><p class="sub-pag">Converse com a turma. Seja gentil: aqui todo mundo está aprendendo.</p>
+      <div class="canais-c">${X.canais.map(k => `<button data-canal="${k.id}" class="${k.id === c.id ? 'on' : ''} ${podeVerCanal(k) ? '' : 'trancado'}">#${esc(k.nome)}${podeVerCanal(k) ? '' : ' 🔒'}</button>`).join('')}</div>
+      ${!podeVerCanal(c) ? `<div class="card" style="margin-top:18px;text-align:center;padding:34px"><h3>#${esc(c.nome)} é só pra quem tem ${esc(produto(c.produto_id)?.nome || 'o módulo')}</h3><button class="btn btn-terra btn-p" style="margin-top:12px" data-desbloquear="${c.produto_id}">🔒 Desbloquear</button></div>` : `
+      <p class="sub-pag" style="margin-top:12px">${esc(c.descricao || '')}</p>
+      ${podePostar(c) ? `<div class="card compor-c"><textarea id="txtPost" class="notas" maxlength="2000" placeholder="Escreva no #${esc(c.nome)}…" style="min-height:80px"></textarea><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><small style="color:var(--texto2)">Sem links de venda nem dados pessoais (telefone, CPF).</small><button class="btn btn-terra btn-p" data-postar>Publicar</button></div></div>` : motivo ? `<div class="aviso-trava"><span>${motivo}</span></div>` : ''}
+      <div class="posts-c">${X.posts[c.id] ? raiz.map(p => cardPost(p, filhas(p.id))).join('') || '<p class="sub-pag" style="margin-top:20px">Ninguém escreveu aqui ainda. Que tal começar?</p>' : '<p class="sub-pag">Carregando…</p>'}</div>`}</div>`;
+  }
+  async function postar(texto, parent) {
+    if (S.simula) { toast('Na visão de aluna isso não salva nada 😉'); return false; }
+    texto = (texto || '').trim(); if (!texto) return false;
+    const { error } = await sb.from('posts').insert({ canal: X.canal, texto, parent_id: parent || null });
+    if (error) { toast(/Calma/.test(error.message) ? error.message : 'Não deu pra publicar: ' + (/row-level|policy/i.test(error.message) ? 'você não pode postar neste canal.' : error.message)); return false; }
+    X.posts[X.canal] = null; render(false); return true;
+  }
+
+  /* Certificado */
+  async function abrirCertificado(pid) {
+    const p = produto(pid); if (!p) return;
+    let { data } = await sb.from('certificados').select('*').eq('produto_id', pid).eq('user_id', S.user.id).maybeSingle();
+    if (!data) {
+      veu(`<h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">🎓 Seu certificado</h2><p style="color:var(--texto2)">Confira como seu nome vai aparecer. Depois de emitido, ele não muda.</p>
+        <label class="campo"><span>Nome completo</span><input id="certNome" maxlength="120" value="${esc(S.user.user_metadata?.nome || '')}"></label>
+        <div class="acoes"><button class="btn btn-terra" data-cert-emitir="${pid}">Emitir certificado</button><button class="btn btn-fantasma" data-fechar>Agora não</button></div>`);
+      return;
+    }
+    mostrarCertificado(data, p);
+  }
+  function mostrarCertificado(c, p) {
+    const horas = Math.max(1, Math.round(listaAulas(p).reduce((t, a) => t + (a.duracao_seg || 0), 0) / 360) / 10);
+    const url = SITE + '#/verificar/' + c.codigo, d = new Date(c.emitido_em);
+    const li = `https://www.linkedin.com/profile/add?startTask=CERTIFICATION_NAME&name=${encodeURIComponent(p.nome)}&organizationName=${encodeURIComponent('Lara Dam')}&issueYear=${d.getFullYear()}&issueMonth=${d.getMonth() + 1}&certUrl=${encodeURIComponent(url)}&certId=${c.codigo}`;
+    veu(`<div class="certificado" id="certificado">${estrela('cert-estrela')}${faixas(1)}<small class="cert-top">CERTIFICADO DE CONCLUSÃO</small>
+        <p>Certificamos que</p><h1>${esc(c.nome)}</h1><p>concluiu o curso</p><h2>${esc(p.nome)}</h2>
+        <p>com carga horária de <b>${String(horas).replace('.', ',')} horas</b>, em ${d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' })}.</p>
+        <div class="cert-rodape"><div><b class="cert-ass">Lara Dam</b><small>Lara Dam · professora</small></div><div style="text-align:right"><small>Código</small><b>${c.codigo}</b><small>Confira em ${esc(SITE.replace('https://', ''))}#/verificar</small></div></div></div>
+      <div class="acoes cert-acoes"><button class="btn btn-terra" data-imprimir>⬇️ Baixar em PDF</button><a class="btn btn-fantasma" href="${li}" target="_blank" rel="noopener">in Adicionar no LinkedIn</a><button class="btn btn-fantasma" data-copiar-texto="${esc(url)}">🔗 Copiar link de verificação</button></div>`, 'modal-cert');
+  }
+  async function pgVerificar(codigo) {
+    const { data, error } = await sb.rpc('verificar_certificado', { p_codigo: codigo || '' });
+    const c = (data || [])[0];
+    return `<div class="pagina verificar"><div class="card" style="max-width:560px;margin:60px auto;text-align:center;padding:40px">${estrela().replace('class="estrela ', 'style="width:56px;color:var(--terra);margin:0 auto" class="')}
+      ${c ? `<h2 style="margin-top:14px">✓ Certificado válido</h2><p style="margin-top:10px"><b>${esc(c.nome)}</b> concluiu <b>${esc(c.curso)}</b>${c.horas ? ` (${String(c.horas).replace('.', ',')} h)` : ''} em ${dataBR(c.emitido_em)}.</p><p style="color:var(--texto2);margin-top:6px">Emitido por Lara Dam · código ${esc(codigo)}</p>`
+        : `<h2 style="margin-top:14px">Certificado não encontrado</h2><p style="color:var(--texto2)">${error ? 'Tente de novo em instantes.' : 'Confira o código (10 letras e números).'}</p>`}</div></div>`;
+  }
+
+  /* Leva Junto (programa de indicação = afiliados da Kiwify) */
+  function pgIndica() {
+    const prods = S.produtos.filter(p => ehCurso(p) && p.status === 'disponivel');
+    return `<div class="pagina"><h1 class="titulo-pag">Leva Junto</h1><p class="sub-pag">Indicou, a amiga comprou, você ganha. Simples assim.</p>
+      <div class="card passos-lj" style="margin-top:20px"><div><b>1</b><h3>Pegue o seu link</h3><p>Clique em "Quero meu link" no módulo que você quer indicar e faça o cadastro rapidinho na Kiwify.</p></div>
+        <div><b>2</b><h3>Mande pra quem precisa</h3><p>Story, direct, WhatsApp. O link guarda a indicação por vários dias, mesmo se a pessoa comprar depois.</p></div>
+        <div><b>3</b><h3>Receba sozinha</h3><p>Cada venda pelo seu link cai direto na sua conta da Kiwify. Ninguém precisa conferir nada na mão.</p></div></div>
+      <div class="ex-lista" style="margin-top:22px">${prods.map(p => `<div class="ex-linha" style="padding:10px 16px 10px 10px;display:flex;align-items:center;gap:14px"><img src="${esc(p.capa_url)}" alt="" style="width:52px;height:52px;border-radius:10px;object-fit:cover"><div class="ex-tit"><b>${esc(p.nome)}</b><small>${p.preco ? 'preço ' + brl(p.preco) : ''}</small></div>
+        ${p.afiliacao_url ? `<a class="btn btn-terra btn-p" href="${esc(linkSeguro(p.afiliacao_url))}" target="_blank" rel="noopener">Quero meu link</a>` : '<span class="chip chip-breve">em breve</span>'}</div>`).join('')}</div></div>`;
+  }
+
+  /* Depoimentos na janela de Desbloquear */
+  function blocoDepoimentos(p) {
+    const lista = Array.isArray(p.depoimentos) ? p.depoimentos : [];
+    const ex = !lista.length && S.admin;
+    const itens = lista.length ? lista : ex ? [{ nome: 'Nome da aluna', arroba: 'arroba', texto: 'Aqui entra o que ela falou do curso: o resultado que teve, em uma ou duas frases.' }, { nome: 'Outra aluna', arroba: 'arroba', texto: 'Fechei minha primeira campanha duas semanas depois de colocar o portfólio no ar.' }] : [];
+    if (!itens.length) return '';
+    return `<h4>O que as alunas dizem ${ex ? '<span class="chip chip-breve" style="font-size:10px">EXEMPLO · só você vê</span>' : ''}</h4><div class="depos">${itens.slice(0, 6).map(d => `<div class="depo"><p>“${esc(d.texto)}”</p><small><b>${esc(d.nome)}</b>${d.arroba ? ' · @' + esc(String(d.arroba).replace(/^@/, '')) : ''}</small></div>`).join('')}</div>`;
+  }
+
   /* ── DESBLOQUEAR (página de venda) ────────────────────────────── */
   function abrirModal(id) {
     const p = produto(id); if (!p) return;
@@ -563,6 +753,7 @@
         <span class="chip ${breve ? 'chip-breve' : 'chip-terra'}">${breve ? 'Em breve' : esc(p.selo || '')}</span>
         <p style="color:var(--texto2);margin-top:12px">${esc(p.descricao || '')}</p>
         ${(p.aprende || []).length ? `<h4>O que você aprende</h4><ul class="lista">${p.aprende.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+        ${blocoDepoimentos(p)}
         ${aulas.length ? `<h4>${aulas.length} aulas · com ${esc(p.professora)}</h4><div class="aulas-prev">${aulas.map(a => `<div><span>${esc(a.titulo)}</span><span>${dur(a.duracao_seg)}</span></div>`).join('')}</div>` : ''}
         ${breve ? '' : `<div class="valor">${of.aluna ? `<small style="text-decoration:line-through;font-size:16px">${brl(p.preco)}</small>` : ''}<b>${brl(of.preco)}</b><small>${of.aluna ? '30% OFF por você já ser aluna' : 'ou parcelado no cartão'}</small></div>`}
         <div class="acoes">${breve ? (!S.interesses.has(p.id) ? `<button class="btn btn-terra" data-avisar="${p.id}" data-fechar>🔔 Quero ser avisada</button>` : '') : of.url ? `<a class="btn btn-terra" href="${esc(of.url)}" target="_blank" rel="noopener">${ic('zap')} Comprar e desbloquear</a>` : `<button class="btn btn-terra" disabled title="Link de compra ainda não cadastrado">${ic('zap')} Link de compra em breve</button>`}<button class="btn btn-fantasma" data-fechar>Agora não</button></div>
@@ -583,6 +774,9 @@
       sb.from('interesses').select('produto_id').limit(10000),
     ]);
     A.interesses = it.data || [];
+    const [vl, cf] = await Promise.all([sb.from('vendas').select('plataforma, venda_id, liquido, taxas').limit(10000), sb.from('config').select('*')]);
+    A.liq = Object.fromEntries((vl.data || []).map(v => [v.plataforma + '|' + v.venda_id, v]));
+    A.cfg = Object.fromEntries((cf.data || []).map(c => [c.chave, c.valor]));
     A.alunas = al.data || []; A.vendas = ve.data || []; A.acessos = ac.data || [];
     A.erro = al.error?.message || ve.error?.message || ac.error?.message || '';
   }
@@ -601,7 +795,7 @@
     const mais2 = comAcesso.filter(a => a.produtos_ativos >= 2).length;
     const media = comAcesso.length ? (comAcesso.reduce((t, a) => t + a.produtos_ativos, 0) / comAcesso.length) : 0;
     const semLigacao = {}; pagas.filter(v => !v.produto_id).forEach(v => { semLigacao[v.produto_nome] = (semLigacao[v.produto_nome] || 0) + 1; });
-    const abas = [['alunas', `Alunas e cadastros (${A.alunas.length})`], ['vendas', `Vendas (${A.vendas.length})`], ['liberar', 'Liberar acesso']];
+    const abas = [['alunas', `Alunas e cadastros (${A.alunas.length})`], ['vendas', `Vendas (${A.vendas.length})`], ['financeiro', '💰 Financeiro'], ['liberar', 'Liberar acesso']];
     let corpo = '';
     if (A.aba === 'alunas') {
       const q = A.busca.toLowerCase();
@@ -615,6 +809,8 @@
       corpo = `<div class="adm-filtros"><select id="admPlat"><option value="">Kiwify e Hotmart</option><option value="kiwify" ${A.plat === 'kiwify' ? 'selected' : ''}>Só Kiwify</option><option value="hotmart" ${A.plat === 'hotmart' ? 'selected' : ''}>Só Hotmart</option></select><small>${lista.length} venda(s) · mostrando as 300 mais recentes</small></div>
         <div class="card adm-tabela"><table><tr><th>Data</th><th>Aluna</th><th>Produto</th><th>Plataforma</th><th>Status</th><th>Valor</th></tr>
         ${lista.slice(0, 300).map(v => `<tr class="clicavel" data-ficha="${esc(v.email)}"><td>${dataBR(v.data)}</td><td><b>${esc(v.nome || '—')}</b><small>${esc(v.email)}</small></td><td>${esc(v.produto_nome)}</td><td>${esc(v.plataforma)}</td><td><span class="status ${v.pago ? 'st-resolvido' : 'st-aberto'}">${esc(v.status)}</span></td><td>${v.valor != null ? brl(v.valor) : '—'}</td></tr>`).join('')}</table></div>`;
+    } else if (A.aba === 'financeiro') {
+      corpo = pgFinanceiro(pagas);
     } else {
       corpo = `<div class="card" style="max-width:640px"><h3>Liberar um módulo na mão</h3><p>Pra quem comprou com outro e-mail, ganhou de presente ou é de uma turma antiga.</p>
         <label class="campo"><span>E-mail da aluna (o mesmo que ela usa pra entrar)</span><input id="libEmail" type="email" placeholder="email@da.aluna"></label>
@@ -633,6 +829,28 @@
           ${S.produtos.some(p => p.status === 'em-breve') ? `<h3 style="margin-top:16px">🔔 Lista de espera</h3>${S.produtos.filter(p => p.status === 'em-breve').map(p => `<p>• ${esc(p.nome)}: <b style="color:#fff">${(A.interesses || []).filter(x => x.produto_id === p.id).length}</b> querem ser avisadas</p>`).join('')}` : ''}</div></div>
       <div class="abas-prompt" style="margin-top:26px">${abas.map(([k, t]) => `<button data-aba-adm="${k}" class="${A.aba === k ? 'on' : ''}">${t}</button>`).join('')}<button class="enviar" data-recarregar-adm>↻ Atualizar</button></div>
       <div style="margin-top:16px">${corpo}</div></div>`;
+  }
+  function pgFinanceiro(pagas) {
+    const aliq = Number(A.cfg?.imposto_aliquota ?? 6), base = A.baseImp || 'liquido';
+    const ano = A.anoFin || new Date().getFullYear();
+    const linhas = pagas.filter(v => v.data).map(v => { const l = A.liq?.[v.plataforma + '|' + v.venda_id] || {}; const bruto = Number(v.valor) || 0, liq = l.liquido != null ? Number(l.liquido) : null, tx = l.taxas != null ? Number(l.taxas) : null; return { d: new Date(v.data), bruto, liq, tx, plat: v.plataforma }; });
+    const anos = [...new Set(linhas.map(l => l.d.getFullYear()))].sort((a, b) => b - a);
+    const meses = Array.from({ length: 12 }, (_, m) => { const ls = linhas.filter(l => l.d.getFullYear() === ano && l.d.getMonth() === m); const bruto = ls.reduce((t, l) => t + l.bruto, 0), liq = ls.reduce((t, l) => t + (l.liq ?? l.bruto), 0), tx = ls.reduce((t, l) => t + (l.tx || 0), 0); return { m, n: ls.length, bruto, liq, tx, imp: (base === 'bruto' ? bruto : liq) * aliq / 100, semLiq: ls.filter(l => l.liq == null).length }; });
+    const tot = meses.reduce((t, x) => ({ n: t.n + x.n, bruto: t.bruto + x.bruto, liq: t.liq + x.liq, tx: t.tx + x.tx, imp: t.imp + x.imp, semLiq: t.semLiq + x.semLiq }), { n: 0, bruto: 0, liq: 0, tx: 0, imp: 0, semLiq: 0 });
+    const max = Math.max(1, ...meses.map(x => x.bruto));
+    const NM = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    return `<div class="adm-filtros"><select id="finAno">${(anos.length ? anos : [ano]).map(a => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select>
+        <label class="so-contas">Alíquota <input id="finAliq" type="number" step="0.1" min="0" max="40" value="${aliq}" style="width:70px;background:var(--sup);border:1px solid #3f3f46;border-radius:8px;padding:6px;color:inherit">%</label>
+        <select id="finBase"><option value="liquido" ${base === 'liquido' ? 'selected' : ''}>Imposto sobre o líquido</option><option value="bruto" ${base === 'bruto' ? 'selected' : ''}>Imposto sobre o bruto</option></select><button class="btn btn-fantasma btn-p" data-fin-salvar>Salvar alíquota</button></div>
+      <div class="kpis"><div class="kpi"><small>Bruto (o que as alunas pagaram)</small><b>${brl(tot.bruto)}</b><em>${tot.n} vendas em ${ano}</em></div>
+        <div class="kpi"><small>Taxas da Kiwify</small><b>${brl(tot.tx)}</b><em>juros do parcelamento + taxa</em></div>
+        <div class="kpi"><small>Líquido (o que cai pra você)</small><b>${brl(tot.liq)}</b><em>${tot.semLiq ? tot.semLiq + ' vendas sem líquido: contei o bruto' : 'todas com líquido real'}</em></div>
+        <div class="kpi"><small>Imposto estimado (${String(aliq).replace('.', ',')}%)</small><b>${brl(tot.imp)}</b><em>sobra ${brl(tot.liq - tot.imp)}</em></div></div>
+      <div class="card" style="margin-top:18px"><h3>Mês a mês · ${ano}</h3><div class="graf-fin">${meses.map(x => `<div class="gf-col" title="${NM[x.m]}: bruto ${brl(x.bruto)} · líquido ${brl(x.liq)}"><div class="gf-barras"><i class="gf-b" style="height:${x.bruto / max * 100}%"></i><i class="gf-l" style="height:${x.liq / max * 100}%"></i></div><small>${NM[x.m]}</small></div>`).join('')}</div>
+        <div class="gf-leg"><span><i class="gf-b"></i>bruto</span><span><i class="gf-l"></i>líquido</span></div></div>
+      <div class="card adm-tabela" style="margin-top:18px"><table><tr><th>Mês</th><th>Vendas</th><th>Bruto</th><th>Taxas</th><th>Líquido</th><th>Imposto est.</th><th>Sobra</th></tr>
+        ${meses.filter(x => x.n).map(x => `<tr><td>${NM[x.m]}/${ano}</td><td>${x.n}</td><td>${brl(x.bruto)}</td><td>${brl(x.tx)}</td><td>${brl(x.liq)}</td><td>${brl(x.imp)}</td><td><b>${brl(x.liq - x.imp)}</b></td></tr>`).join('')}</table></div>
+      <p class="sub-pag" style="margin-top:12px">O imposto é uma estimativa pra você se planejar. Confirme com a sua contadora a alíquota e a base (no Simples, o DAS vence todo dia 20 do mês seguinte).</p>`;
   }
   async function abrirFicha(email) {
     const al = A.alunas.find(a => a.email === email) || { email };
@@ -683,6 +901,54 @@
     }
     if ((el = q('[data-copiar-prompt]'))) { navigator.clipboard?.writeText(document.getElementById('materiais').dataset.prompt || ''); toast('Prompt copiado! Cola no Claude.'); return; }
     if ((el = q('[data-tema]'))) { const claro = document.body.classList.toggle('claro'); try { localStorage.setItem('central-tema', claro ? 'claro' : 'escuro'); } catch (_) {} render(false); return; }
+    if ((el = q('[data-fin-salvar]'))) {
+      const v = Number(document.getElementById('finAliq').value); if (!(v >= 0 && v <= 40)) { toast('Alíquota entre 0 e 40%'); return; }
+      const { error } = await sb.from('config').upsert({ chave: 'imposto_aliquota', valor: v, atualizado: new Date().toISOString() }, { onConflict: 'chave' });
+      if (error) { toast('Erro: ' + error.message); return; } A.cfg = { ...(A.cfg || {}), imposto_aliquota: v }; toast('Alíquota salva'); render(false); return;
+    }
+    if ((el = q('[data-tour]'))) { comeceAqui(+el.dataset.tour); return; }
+    if ((el = q('[data-busca]'))) { abrirBusca(); return; }
+    if ((el = q('[data-busca-prompt]'))) { PR.busca = (PR.lista || []).find(x => x.id === el.dataset.buscaPrompt)?.titulo || ''; PR.cat = 'todos'; fecharVeus(); location.hash = '#/prompts'; render(false); return; }
+    if ((el = q('[data-sino]'))) { abrirSininho(); return; }
+    if ((el = q('[data-aviso-salvar]'))) {
+      const g = k => document.getElementById(k).value.trim();
+      if (!g('avT')) { toast('Escreva o título'); return; }
+      const { error } = await sb.from('avisos').insert({ titulo: g('avT'), texto: g('avX') || null, link: g('avL') || null, produto_id: g('avP') || null });
+      if (error) { toast('Erro: ' + error.message); return; } X.avisos = null; toast('Aviso publicado 🔔'); abrirSininho(); return;
+    }
+    if ((el = q('[data-aviso-apagar]'))) { if (!confirm('Apagar este aviso?')) return; await sb.from('avisos').delete().eq('id', el.dataset.avisoApagar); X.avisos = null; abrirSininho(); return; }
+    if ((el = q('[data-live-salvar]'))) {
+      const g = k => document.getElementById(k).value.trim();
+      if (!g('lvT') || !g('lvQ')) { toast('Preencha título e dia/hora'); return; }
+      if (g('lvL') && !/^https:\/\//.test(g('lvL'))) { toast('O link precisa começar com https://'); return; }
+      const { data, error } = await sb.from('lives').insert({ titulo: g('lvT'), descricao: g('lvD') || null, quando: new Date(g('lvQ')).toISOString(), produto_id: g('lvP') || null }).select().single();
+      if (error) { toast('Erro: ' + error.message); return; }
+      if (g('lvL')) await sb.from('lives_link').insert({ live_id: data.id, link: g('lvL') });
+      X.lives = null; toast('Live marcada ✓'); render(false); return;
+    }
+    if ((el = q('[data-live-apagar]'))) { if (!confirm('Apagar esta live?')) return; await sb.from('lives').delete().eq('id', el.dataset.liveApagar); X.lives = null; render(false); return; }
+    if ((el = q('[data-canal]'))) { X.canal = el.dataset.canal; render(false); return; }
+    if ((el = q('[data-postar]'))) { el.disabled = true; await postar(document.getElementById('txtPost').value); el.disabled = false; return; }
+    if ((el = q('[data-responder]'))) { const f = document.getElementById('rf-' + el.dataset.responder); if (f) { f.hidden = !f.hidden; f.querySelector('textarea')?.focus(); } return; }
+    if ((el = q('[data-enviar-resp]'))) { const f = document.getElementById('rf-' + el.dataset.enviarResp); el.disabled = true; await postar(f.querySelector('textarea').value, el.dataset.enviarResp); el.disabled = false; return; }
+    if ((el = q('[data-curtir]'))) {
+      if (S.simula) return; const id = el.dataset.curtir;
+      if (X.minhas.has(id)) { await sb.from('curtidas').delete().eq('post_id', id).eq('user_id', S.user.id); X.minhas.delete(id); X.curtidas[id] = Math.max(0, (X.curtidas[id] || 1) - 1); }
+      else { const { error } = await sb.from('curtidas').insert({ post_id: id }); if (!error) { X.minhas.add(id); X.curtidas[id] = (X.curtidas[id] || 0) + 1; } }
+      render(false); return;
+    }
+    if ((el = q('[data-post-apagar]'))) { if (!confirm('Apagar esta mensagem?')) return; const { error } = await sb.from('posts').delete().eq('id', el.dataset.postApagar); if (error) { toast('Erro: ' + error.message); return; } X.posts[X.canal] = null; render(false); return; }
+    if ((el = q('[data-bloquear]'))) { if (!confirm('Silenciar esta pessoa na comunidade? Ela continua lendo, mas não posta mais.')) return; const { error } = await sb.from('comunidade_bloqueadas').insert({ user_id: el.dataset.bloquear, motivo: 'silenciada pela admin' }); toast(error ? 'Erro: ' + error.message : 'Silenciada'); return; }
+    if ((el = q('[data-certificado]'))) { abrirCertificado(el.dataset.certificado); return; }
+    if ((el = q('[data-cert-emitir]'))) {
+      const nome = document.getElementById('certNome').value.trim(); if (nome.length < 2) { toast('Escreva seu nome completo'); return; }
+      if (S.simula) { toast('Na visão de aluna isso não salva nada 😉'); return; }
+      const { data, error } = await sb.from('certificados').insert({ produto_id: el.dataset.certEmitir, nome }).select().single();
+      if (error) { toast(/row-level|policy/i.test(error.message) ? 'Falta concluir alguma aula deste curso.' : 'Erro: ' + error.message); return; }
+      mostrarCertificado(data, produto(el.dataset.certEmitir)); return;
+    }
+    if ((el = q('[data-imprimir]'))) { document.body.classList.add('imprimindo'); window.print(); setTimeout(() => document.body.classList.remove('imprimindo'), 500); return; }
+    if ((el = q('[data-copiar-texto]'))) { navigator.clipboard?.writeText(el.dataset.copiarTexto); toast('Link copiado'); return; }
     if ((el = q('[data-sim-abrir]'))) { abrirSimulacao(); return; }
     if ((el = q('[data-sim-ok]'))) { entrarSimulacao([...document.querySelectorAll('.simP:checked')].map(c => c.value)); return; }
     if ((el = q('[data-sim-sair]'))) { sairSimulacao(); return; }
@@ -733,8 +999,11 @@
     if (e.target.id === 'admPlat') { A.plat = e.target.value; render(false); }
     if (e.target.id === 'admContas') { A.soContas = e.target.checked; render(false); }
     if (e.target.id === 'admOrdem') { A.ordem = e.target.value; render(false); }
+    if (e.target.id === 'finAno') { A.anoFin = +e.target.value; render(false); }
+    if (e.target.id === 'finBase') { A.baseImp = e.target.value; render(false); }
     if (e.target.id === 'soP') { PR.so = e.target.value; render(false); }
   });
+  document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && S.pronto) { e.preventDefault(); abrirBusca(); } if (e.key === 'Escape') fecharVeus(); });
   document.getElementById('abreMenu').onclick = () => document.getElementById('menu').classList.toggle('aberto');
 
   /* carrossel */
@@ -753,21 +1022,32 @@
     if (!S.user || !S.pronto) return;
     document.body.classList.remove('tela-cheia');
     const [r, id] = rotaAtual();
-    const pg = { home: pgHome, minhas: pgMinhas, continuar: pgContinuar, gratis: pgGratis, loja: pgLoja, prompts: pgPrompts, perfil: pgPerfil, suporte: pgSuporte, admin: pgAdmin, breve: () => id === 'prompts' ? pgPrompts() : pgBreve(id), produto: () => pgProduto(id), aula: () => pgAula(id) }[r] || pg404;
+    const pg = { home: pgHome, minhas: pgMinhas, continuar: pgContinuar, gratis: pgGratis, loja: pgLoja, prompts: pgPrompts, perfil: pgPerfil, suporte: pgSuporte, admin: pgAdmin, breve: () => id === 'prompts' ? pgPrompts() : id === 'comunidade' ? pgComunidade() : id === 'indica' ? pgIndica() : pgBreve(id), comunidade: pgComunidade, lives: pgLives, indica: pgIndica, produto: () => pgProduto(id), aula: () => pgAula(id) }[r] || pg404;
     const y = scrollY;
     document.getElementById('app').innerHTML = faixaSimulacao() + pg();
     menu(r === 'produto' || r === 'aula' ? 'minhas' : r === 'breve' ? (id === 'prompts' ? 'prompts' : 'breve/' + id) : r);
     if (rolarTopo) scrollTo(0, 0); else scrollTo(0, y);
+    pintarSino();
     if (document.getElementById('carrossel')) irSlide(rolarTopo ? 0 : slideAtual);
   }
   addEventListener('hashchange', () => render());
 
+  async function telaVerificar() {
+    document.body.classList.add('tela-cheia'); document.getElementById('menu').innerHTML = '';
+    document.getElementById('app').innerHTML = await pgVerificar(decodeURIComponent(location.hash.split('/')[2] || ''));
+  }
+  addEventListener('hashchange', () => { if (location.hash.startsWith('#/verificar/')) telaVerificar(); });
   async function iniciar(session) {
+    if (location.hash.startsWith('#/verificar/')) { telaVerificar(); return; }
     if (S.recuperando) return;
     if (!session) { S.user = null; S.pronto = false; telaLogin(); return; }
     if (S.user?.id === session.user.id && S.pronto) return;
     S.user = session.user;
-    try { await carregar(); render(); }
+    try {
+      await carregar(); render();
+      Promise.all([carregarAvisos(), carregarLives()]).then(() => { const r = rotaAtual()[0]; if (r === 'home') render(false); else pintarSino(); }).catch(() => {});
+      if (!ler('central-tour-' + S.user.id)) setTimeout(() => comeceAqui(0), 700);
+    }
     catch (err) { document.getElementById('app').innerHTML = `<div class="pagina"><h1 class="titulo-pag">Ops</h1><p class="sub-pag">Não consegui carregar seus dados: ${esc(err.message || err)}</p><button class="btn btn-terra" onclick="location.reload()">Tentar de novo</button></div>`; }
   }
   sb.auth.onAuthStateChange((ev, session) => {

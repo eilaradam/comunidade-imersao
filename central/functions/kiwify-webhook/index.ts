@@ -33,6 +33,31 @@ function garimpar(p: Record<string, any>) {
   };
 }
 
+// ── Boas-vindas por e-mail (Resend). Só envia se config.boas_vindas_ativo = true E existir o secret RESEND_API_KEY.
+const escHtml = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+async function boasVindas(db: any, email: string, nome: string, ids: string[]) {
+  try {
+    const chave = (Deno.env.get('RESEND_API_KEY') || '').trim();
+    if (!chave) return;
+    const { data: cfg } = await db.from('config').select('valor').eq('chave', 'boas_vindas_ativo').maybeSingle();
+    if (cfg?.valor !== true) return;
+    const { data: prods } = await db.from('produtos').select('nome').in('id', ids);
+    const cursos = (prods || []).map((p: any) => p.nome).join(' + ') || 'seu módulo';
+    const primeiro = escHtml((nome || '').split(' ')[0] || 'oi');
+    const site = 'https://eilaradam.github.io/central-alunas/';
+    const html = `<div style="background:#F7F3EC;padding:32px 16px;font-family:Arial,sans-serif"><div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:32px">
+      <p style="color:#D87058;font-weight:bold;letter-spacing:.08em;font-size:12px;margin:0">CENTRAL DA LARA</p>
+      <h1 style="font-size:24px;color:#1B1B1B;margin:10px 0">${primeiro}, seu acesso está liberado! 🎉</h1>
+      <p style="color:#444;font-size:15px;line-height:1.6">Você agora tem <b>${escHtml(cursos)}</b> na Central, junto com as aulas gratuitas, os prompts e a comunidade.</p>
+      <p style="color:#444;font-size:15px;line-height:1.6"><b>Como entrar:</b> clique no botão e crie sua conta com <b>este mesmo e-mail</b> (${escHtml(email)}). Se já tem conta, é só entrar.</p>
+      <p style="text-align:center;margin:28px 0"><a href="${site}" style="background:#D87058;color:#fff;text-decoration:none;padding:14px 26px;border-radius:99px;font-weight:bold">Entrar na Central</a></p>
+      <p style="color:#888;font-size:13px">Qualquer dúvida, responda este e-mail. Um beijo, Lara.</p></div></div>`;
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: 'Central da Lara <contato@ugcmanager.com.br>', to: [email], subject: 'Seu acesso na Central está liberado 🎉', html }) });
+    await db.from('kiwify_eventos').insert({ evento: 'boas_vindas', email, resultado: r.ok ? 'e-mail de boas-vindas enviado' : `ERRO no e-mail: ${r.status}` });
+  } catch (e) { await db.from('kiwify_eventos').insert({ evento: 'boas_vindas', email, resultado: `ERRO no e-mail: ${String(e).slice(0, 200)}` }); }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('ok');
 
@@ -67,11 +92,13 @@ Deno.serve(async (req) => {
   // Toda venda entra no histórico (o admin vê tudo, mesmo produto ainda não ligado)
   const pedido = String(dados.order_ref || dados.order_id || dados.id || '').trim(); // order_ref = o código curto que aparece na Kiwify
   const centavos = Number(dados?.Commissions?.charge_amount ?? dados?.Commissions?.product_base_price ?? NaN);
+  const liquidoC = Number(dados?.Commissions?.my_commission ?? NaN), taxaC = Number(dados?.Commissions?.kiwify_fee ?? NaN);
   if (pedido) {
     await db.from('vendas').upsert({
       plataforma: 'kiwify', venda_id: pedido, data: new Date().toISOString(), email,
       produto_nome: produtoNome || produtoKiw, produto_id: ids[0] || null,
       status: evento || status, pago: aprovou, valor: Number.isFinite(centavos) ? centavos / 100 : null,
+      liquido: Number.isFinite(liquidoC) ? liquidoC / 100 : null, taxas: Number.isFinite(taxaC) ? taxaC / 100 : null,
     }, { onConflict: 'plataforma,venda_id' });
   }
   if (nome) await db.from('pessoas').upsert({ email, nome, origem: 'kiwify' }, { onConflict: 'email', ignoreDuplicates: true });
@@ -81,6 +108,7 @@ Deno.serve(async (req) => {
   if (aprovou) {
     const { error } = await db.from('acessos').upsert(ids.map((id) => ({ email, produto_id: id, origem: 'kiwify', ativo: true })), { onConflict: 'email,produto_id' });
     await registrar(error ? `ERRO ao liberar: ${error.message}` : `liberado: ${ids.join(', ')}`);
+    if (!error) await boasVindas(db, email, nome, ids);
   } else {
     const { error } = await db.from('acessos').update({ ativo: false }).eq('email', email).eq('origem', 'kiwify').in('produto_id', ids);
     await registrar(error ? `ERRO ao tirar: ${error.message}` : `acesso retirado (reembolso): ${ids.join(', ')}`);

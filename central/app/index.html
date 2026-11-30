@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="estilo.css?v=1">
-  <link rel="stylesheet" href="central.css?v=10">
+  <link rel="stylesheet" href="central.css?v=12">
 </head>
 <body>
   <script>try{if(localStorage.getItem('central-tema')==='claro')document.body.classList.add('claro')}catch(e){}</script>
@@ -18,11 +18,12 @@
     <div class="topo-mobile">
       <button id="abreMenu" aria-label="Abrir menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <b>Central da Lara</b>
+      <div class="topo-ferr"><button data-busca aria-label="Buscar">🔎</button><button data-sino aria-label="Avisos">🔔<i class="sino-n" hidden></i></button></div>
     </div>
     <div id="app"><div class="carregando">Carregando…</div></div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js?v=1"></script>
-  <script src="js/app.js?v=10"></script>
+  <script src="js/app.js?v=12"></script>
 </body>
 </html>
