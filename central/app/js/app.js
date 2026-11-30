@@ -419,11 +419,14 @@
   async function carregarPrompts() {
     const [v, t] = await Promise.all([
       sb.from('prompts').select('*').order('ordem').order('criado_em'),
-      sb.from('prompts_texto').select('prompt_id, texto'),
+      sb.from('prompts_texto').select('*'),
     ]);
     PR.erro = v.error?.message || '';
     PR.lista = v.data || [];
     PR.textos = Object.fromEntries((t.data || []).map(x => [x.prompt_id, x.texto]));
+    // O link do site ao vivo fica junto do texto (protegido): só chega pra quem tem o módulo
+    PR.demos = Object.fromEntries((t.data || []).filter(x => x.demo_url).map(x => [x.prompt_id, x.demo_url]));
+    PR.demoNoTexto = (t.data || []).some(x => 'demo_url' in x);
   }
   const promptLivre = x => x.id in PR.textos && (!S.simula || (x.publicado && (!x.produto_id || S.acessos.has(x.produto_id))));
   // Seções da página (ordem = ordem na tela). Cada uma vira uma faixa que roda pro lado.
@@ -457,12 +460,14 @@
         ${S.admin ? `<div style="text-align:right;margin-top:6px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div></div>`;
   }
   function cardModelo(x) {
-    const ok = promptLivre(x);
+    const ok = promptLivre(x), demo = ok ? (PR.demos[x.id] || x.demo_url) : null;
+    const capa = `<img src="${esc(x.capa_url)}" alt="${esc(x.titulo)}" loading="lazy">`;
     return `<div class="card modelo-card ${ok ? '' : 'travado-m'}">
-      <a class="modelo-capa" href="${esc(x.demo_url || '#')}" target="_blank" rel="noopener"><img src="${esc(x.capa_url)}" alt="${esc(x.titulo)}" loading="lazy"><span>Ver ao vivo ↗</span></a>
+      ${demo ? `<a class="modelo-capa" href="${esc(demo)}" target="_blank" rel="noopener">${capa}<span>Ver ao vivo ↗</span></a>`
+        : `<button class="modelo-capa" data-desbloquear="${esc(x.produto_id)}">${capa}<span>🔒 ${ok ? 'Site ao vivo em breve' : 'Ver ao vivo libera com o módulo'}</span></button>`}
       <div class="modelo-info"><div style="display:flex;gap:6px;flex-wrap:wrap">${x.grupo ? `<span class="chip chip-lock">${esc(x.grupo)}</span>` : ''}${!ok ? '<span class="chip chip-lock">🔒 Portfólio</span>' : ''}${!x.publicado ? '<span class="chip chip-breve">rascunho</span>' : ''}</div>
         <h3>${esc(x.titulo)}</h3>${x.descricao ? `<p class="resumo">${esc(x.descricao)}</p>` : ''}
-        <div class="pe"><a class="pv-ver" href="${esc(x.demo_url || '#')}" target="_blank" rel="noopener">ver o site</a>${ok ? `<button class="btn btn-terra btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar prompt</button>` : `<button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
+        <div class="pe">${ok ? `${demo ? `<a class="pv-ver" href="${esc(demo)}" target="_blank" rel="noopener">ver o site</a>` : '<span></span>'}<button class="btn btn-terra btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar prompt</button>` : `<span></span><button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
         ${S.admin ? `<div style="text-align:right;margin-top:6px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div></div>`;
   }
   const cardQualquer = (x, i) => x.capa_url ? cardModelo(x) : cardPromptReal(x, i);
@@ -498,6 +503,7 @@
   }
   function verPrompt(id) {
     const x = PR.lista.find(p => p.id === id); if (!x) return;
+    if (!promptLivre(x)) { abrirModal(x.produto_id); return; }
     const v = document.createElement('div'); v.className = 'veu';
     v.innerHTML = `<div class="modal modal-envio" role="dialog"><div class="corpo"><button class="fechar" data-fechar>✕</button>
       <h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">${esc(x.titulo)}</h2>${x.descricao ? `<p style="color:var(--texto2)">${esc(x.descricao)}</p>` : ''}
@@ -517,7 +523,7 @@
         <label class="campo" style="flex:1"><span>Quem vê o texto</span><select id="pProd"><option value="">Grátis (qualquer conta)</option>${S.produtos.filter(p => p.id !== 'gratis').map(p => `<option value="${p.id}" ${x.produto_id === p.id ? 'selected' : ''}>Só quem tem ${esc(p.nome)}</option>`).join('')}</select></label>
         <label class="campo" style="width:130px"><span>Ferramenta</span><input id="pFer" value="${esc(x.ferramenta || '')}"></label></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><label class="campo" style="flex:2"><span>Imagem de capa (só pra modelo)</span><input id="pCapa" value="${esc(x.capa_url || '')}" placeholder="https://…jpg"></label>
-        <label class="campo" style="flex:2"><span>Link do site ao vivo</span><input id="pDemo" value="${esc(x.demo_url || '')}" placeholder="https://…"></label>
+        <label class="campo" style="flex:2"><span>Link do site ao vivo</span><input id="pDemo" value="${esc(PR.demos[id] || x.demo_url || '')}" placeholder="https://…"></label>
         <label class="campo" style="flex:1"><span>Estilo</span><input id="pGrupo" value="${esc(x.grupo || '')}" placeholder="Colorido"></label></div>
       <label class="campo"><span>Texto do prompt</span><textarea id="pTxt" class="notas" style="min-height:220px">${esc(PR.textos[id] || '')}</textarea></label>
       <label class="so-contas" style="margin-top:8px"><input type="checkbox" id="pPub" ${x.publicado ? 'checked' : ''}> publicado (as alunas veem)</label>
@@ -527,12 +533,14 @@
   }
   async function salvarPrompt(id) {
     const g = k => document.getElementById(k);
-    const linha = { titulo: g('pTit').value.trim(), descricao: g('pDesc').value.trim() || null, categoria: g('pCat').value, produto_id: g('pProd').value || null, ferramenta: g('pFer').value.trim() || null, publicado: g('pPub').checked, capa_url: g('pCapa').value.trim() || null, demo_url: g('pDemo').value.trim() || null, grupo: g('pGrupo').value.trim() || null };
+    const linha = { titulo: g('pTit').value.trim(), descricao: g('pDesc').value.trim() || null, categoria: g('pCat').value, produto_id: g('pProd').value || null, ferramenta: g('pFer').value.trim() || null, publicado: g('pPub').checked, capa_url: g('pCapa').value.trim() || null, grupo: g('pGrupo').value.trim() || null };
+    const demo = g('pDemo').value.trim() || null;
+    if (!PR.demoNoTexto) linha.demo_url = demo; // antes do sql 017, o link ainda mora na vitrine
     const texto = g('pTxt').value.trim();
     if (!linha.titulo || !texto) { toast('Preencha o título e o texto'); return; }
     const r = id ? await sb.from('prompts').update(linha).eq('id', id).select().single() : await sb.from('prompts').insert(linha).select().single();
     if (r.error) { toast('Erro: ' + r.error.message); return; }
-    const t = await sb.from('prompts_texto').upsert({ prompt_id: r.data.id, texto }, { onConflict: 'prompt_id' });
+    const t = await sb.from('prompts_texto').upsert({ prompt_id: r.data.id, texto, ...(PR.demoNoTexto ? { demo_url: demo } : {}) }, { onConflict: 'prompt_id' });
     if (t.error) { toast('Erro no texto: ' + t.error.message); return; }
     document.querySelectorAll('.veu').forEach(v => v.remove()); toast('Prompt salvo ✓'); PR.lista = null; render(false);
   }
@@ -683,6 +691,7 @@
       if (error && error.code !== '23505') { el.disabled = false; toast('Não consegui salvar agora. Tenta de novo daqui a pouco.'); return; }
       S.interesses.add(id); toast('Pronto! Você é a primeira a saber quando abrir 🔔'); render(false); return;
     }
+    if ((el = q('[data-copiar-p]')) && !promptLivre(PR.lista?.find(x => x.id === el.dataset.copiarP) || {})) { toast('Esse prompt libera com o módulo'); return; }
     if ((el = q('[data-copiar-p]'))) { navigator.clipboard?.writeText(PR.textos[el.dataset.copiarP] || ''); toast('Prompt copiado! Cola no Claude.'); return; }
     if ((el = q('[data-ver-prompt]'))) { verPrompt(el.dataset.verPrompt); return; }
     if ((el = q('[data-cat-p]'))) { PR.cat = el.dataset.catP; PR.grupo = ''; render(false); return; }
