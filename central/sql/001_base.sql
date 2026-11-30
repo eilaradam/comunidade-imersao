@@ -183,4 +183,5 @@ drop policy if exists favoritos_proprios on favoritos;
 create policy favoritos_proprios on favoritos for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- ── Admins iniciais (a Isa entra quando informar o e-mail dela)
-insert into central_admins (email) values ('laradam.ugc@gmail.com') on conflict do nothing;
+-- Troque pelo e-mail de admin na hora de rodar (o repositório é público: não deixar e-mail real aqui).
+insert into central_admins (email) values ('SEU-EMAIL-AQUI') on conflict do nothing;
