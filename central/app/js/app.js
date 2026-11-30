@@ -27,6 +27,7 @@
     teatro: 'M3 6h18v12H3zM7 6v12M17 6v12',
     elo: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
     sair: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+    copiar: 'M9 9h11v11H9zM5 15H4V4h11v1',
   };
   const ic = (n, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${extra}><path d="${P[n]}"/></svg>`;
   function estrela(cls = '') {
@@ -181,8 +182,8 @@
         ${item('continuar', 'continuar', 'Continuar assistindo')}
         ${item('gratis', 'gratis', 'Aulas gratuitas')}
         ${item('loja', 'loja', 'Loja de aulas')}
+        ${item('prompts', 'prompts', 'Prompts', '<span class="bolinha">novo</span>')}
         <div class="grupo">Em breve</div>
-        ${item('breve/prompts', 'prompts', 'Prompts', breve)}
         ${item('breve/comunidade', 'comu', 'Comunidade', breve)}
         ${item('breve/vagas', 'vagas', 'Oportunidades', breve)}
         ${item('breve/indica', 'elo', 'Leva Junto', breve)}
@@ -301,9 +302,19 @@
         <div class="caixa"><h3>📝 Minhas anotações</h3><p style="color:var(--texto2);font-size:13.5px">Só você vê. Ficam guardadas nesta aula.</p>
           <textarea class="notas" id="txtNota" placeholder="Anote o que quer lembrar desta aula…">${esc(S.notas[id] || '')}</textarea>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><small style="color:var(--texto2)" id="notaSalva">${S.notas[id] ? '✓ salva' : ''}</small><button class="btn btn-fantasma btn-p" data-salvar-nota="${id}">Salvar anotação</button></div></div>
+        ${ponte(a)}
       </div>
       <aside class="lateral-aulas"><header><b>${esc(a.prod.nome)}</b><small style="color:var(--texto2)">${feitasDe(a.prod)} de ${totalAulas(a.prod)} concluídas</small><div class="barra"><i style="width:${pct(a.prod)}%"></i></div></header>
         <div class="rolagem">${grupos}</div></aside></div></div>`;
+  }
+  // Fim da aula grátis: card do módulo pago relacionado (coluna aulas.leva_para)
+  function ponte(a) {
+    const p = a.leva_para && produto(a.leva_para);
+    if (!p || a.prod.id !== 'gratis') return '';
+    if (temAcesso(p.id)) return `<div class="ponte"><div><small>Você já tem</small><h3>${esc(p.nome)}</h3><p>Continue de onde parou: as aulas completas estão liberadas pra você.</p></div><a class="btn btn-creme" href="#/produto/${p.id}">${ic('play', 'fill="currentColor" stroke="none"')} Ir pro módulo</a></div>`;
+    const of = oferta(p);
+    return `<div class="ponte"><img src="${esc(p.capa_url)}" alt=""><div><small>Gostou da aula? O passo a passo completo está aqui</small><h3>${esc(p.nome)}</h3><p>${totalAulas(p)} aulas${(p.aprende || [])[0] ? ' · ' + esc(p.aprende[0]) : ''}</p></div>
+      <div class="ponte-acao">${of.aluna ? `<small style="text-decoration:line-through">${brl(p.preco)}</small>` : ''}<b>${brl(of.preco)}</b><button class="btn btn-terra" data-desbloquear="${p.id}">${ic('zap')} Desbloquear</button></div></div>`;
   }
   async function carregarConteudo(id) {
     const { data } = await sb.from('aulas_conteudo').select('*').eq('aula_id', id).maybeSingle();
@@ -356,6 +367,81 @@
   const pgSuporte = () => `<div class="pagina"><h1 class="titulo-pag">Suporte</h1><p class="sub-pag">Comprou e não apareceu? Comprou com outro e-mail? Fala com a gente.</p>
     <div class="card" style="margin-top:20px;max-width:640px"><h3>Fale com o suporte</h3><p>Mande o e-mail da compra e o print do comprovante. A gente libera o mais rápido possível.</p>
       <a class="btn btn-terra btn-p" style="margin-top:14px" href="https://instagram.com/eilaradam" target="_blank" rel="noopener">Chamar no Instagram</a></div></div>`;
+  /* ── PROMPTS ──────────────────────────────────────────────────── */
+  const CATS = { todos: 'Todos', portfolio: 'Portfólio', edicao: 'Edição de vídeo', roteiro: 'Roteiro', direct: 'Direct', prospeccao: 'Prospecção', conteudo: 'Conteúdo', manager: 'Manager', outro: 'Outros' };
+  const PR = { lista: null, textos: {}, cat: 'todos', busca: '', so: '' };
+  async function carregarPrompts() {
+    const [v, t] = await Promise.all([
+      sb.from('prompts').select('*').order('ordem').order('criado_em'),
+      sb.from('prompts_texto').select('prompt_id, texto'),
+    ]);
+    PR.erro = v.error?.message || '';
+    PR.lista = v.data || [];
+    PR.textos = Object.fromEntries((t.data || []).map(x => [x.prompt_id, x.texto]));
+  }
+  const promptLivre = x => x.id in PR.textos;
+  function cardPromptReal(x) {
+    const ok = promptLivre(x), pr = x.produto_id && produto(x.produto_id);
+    const texto = PR.textos[x.id] || 'Este prompt faz parte do módulo. Desbloqueie pra ver e copiar o texto completo.\n\n· · · · · · · · · · · · · · · · · · · ·\n· · · · · · · · · · · · · · · · · · · ·';
+    return `<div class="card prompt-card ${ok ? '' : 'travado-p'}" ${!x.publicado ? 'style="opacity:.55"' : ''}>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip ${ok ? 'chip-terra' : 'chip-lock'}">${pr ? (ok ? '' : '🔒 ') + esc(pr.nome) : 'Grátis'}</span>${x.ferramenta ? `<span class="chip chip-lock">${esc(x.ferramenta)}</span>` : ''}${!x.publicado ? '<span class="chip chip-breve">rascunho</span>' : ''}</div>
+      <h3 style="margin-top:10px">${esc(x.titulo)}</h3>${x.descricao ? `<p style="margin-top:4px">${esc(x.descricao)}</p>` : ''}
+      <pre class="previa">${esc(texto)}</pre>
+      <div class="pe">${ok ? `<button class="pv-ver" data-ver-prompt="${x.id}">ver inteiro</button><button class="btn btn-fantasma btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar</button>` : `<span></span><button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
+      ${S.admin ? `<div class="pe" style="margin-top:6px;justify-content:flex-end;gap:12px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div>`;
+  }
+  function pgPrompts() {
+    if (!PR.lista) { carregarPrompts().then(() => render(false)); return '<div class="pagina"><h1 class="titulo-pag">Prompts</h1><p class="sub-pag">Carregando…</p></div>'; }
+    const q = PR.busca.toLowerCase();
+    const usadas = new Set(PR.lista.map(x => x.categoria));
+    const abas = Object.entries(CATS).filter(([k]) => k === 'todos' || usadas.has(k));
+    const lista = PR.lista.filter(x => (PR.cat === 'todos' || x.categoria === PR.cat) && (!PR.so || (PR.so === 'meus' ? promptLivre(x) : !promptLivre(x))) && (!q || (x.titulo + ' ' + (x.descricao || '') + ' ' + (PR.textos[x.id] || '')).toLowerCase().includes(q)));
+    const livres = PR.lista.filter(promptLivre).length;
+    return `<div class="pagina"><h1 class="titulo-pag">Prompts</h1><p class="sub-pag">Copie, cole no Claude (ou na IA que você usa) e troque o que estiver entre [colchetes]. ${livres} de ${PR.lista.length} liberados pra você.</p>
+      ${PR.erro ? `<div class="aviso-trava"><span>${/prompts/.test(PR.erro) && /exist|find|schema/i.test(PR.erro) ? 'A biblioteca de prompts ainda está sendo instalada.' : 'Erro: ' + esc(PR.erro)}</span></div>` : ''}
+      <div class="abas-prompt">${abas.map(([k, t]) => `<button data-cat-p="${k}" class="${PR.cat === k ? 'on' : ''}">${t}</button>`).join('')}${S.admin ? `<button class="enviar" data-novo-p>+ Novo prompt</button>` : ''}</div>
+      <div class="adm-filtros" style="margin-top:16px"><input class="adm-busca" id="buscaP" placeholder="Buscar prompt (ex.: portfólio, legenda, gancho)" value="${esc(PR.busca)}">
+        <select id="soP"><option value="">Todos</option><option value="meus" ${PR.so === 'meus' ? 'selected' : ''}>Só os liberados pra mim</option><option value="travados" ${PR.so === 'travados' ? 'selected' : ''}>Só os bloqueados</option></select><small>${lista.length} prompt(s)</small></div>
+      ${PR.lista.length ? `<div class="grade">${lista.map(cardPromptReal).join('')}</div>` : '<div class="card" style="margin-top:20px;text-align:center;padding:40px"><h3>Os prompts estão chegando</h3><p>Em breve todos os prompts das aulas ficam aqui, prontos pra copiar.</p></div>'}</div>`;
+  }
+  function verPrompt(id) {
+    const x = PR.lista.find(p => p.id === id); if (!x) return;
+    const v = document.createElement('div'); v.className = 'veu';
+    v.innerHTML = `<div class="modal modal-envio" role="dialog"><div class="corpo"><button class="fechar" data-fechar>✕</button>
+      <h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">${esc(x.titulo)}</h2>${x.descricao ? `<p style="color:var(--texto2)">${esc(x.descricao)}</p>` : ''}
+      <pre class="previa" style="max-height:55vh;overflow:auto;-webkit-mask:none;mask:none">${esc(PR.textos[id] || '')}</pre>
+      <div class="acoes"><button class="btn btn-terra" data-copiar-p="${id}">${ic('copiar')} Copiar prompt</button><button class="btn btn-fantasma" data-fechar>Fechar</button></div></div></div>`;
+    document.body.appendChild(v);
+    v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-fechar]')) v.remove(); });
+  }
+  function editarPrompt(id) {
+    const x = (id && PR.lista.find(p => p.id === id)) || { titulo: '', descricao: '', categoria: PR.cat !== 'todos' ? PR.cat : 'portfolio', produto_id: '', ferramenta: 'Claude', ordem: 0, publicado: true };
+    const v = document.createElement('div'); v.className = 'veu';
+    v.innerHTML = `<div class="modal modal-envio" role="dialog"><div class="corpo"><button class="fechar" data-fechar>✕</button>
+      <h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">${id ? 'Editar prompt' : 'Novo prompt'}</h2>
+      <label class="campo"><span>Título</span><input id="pTit" value="${esc(x.titulo)}"></label>
+      <label class="campo"><span>Descrição curta (opcional)</span><input id="pDesc" value="${esc(x.descricao || '')}"></label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><label class="campo" style="flex:1"><span>Categoria</span><select id="pCat">${Object.entries(CATS).filter(([k]) => k !== 'todos').map(([k, t]) => `<option value="${k}" ${x.categoria === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <label class="campo" style="flex:1"><span>Quem vê o texto</span><select id="pProd"><option value="">Grátis (qualquer conta)</option>${S.produtos.filter(p => p.id !== 'gratis').map(p => `<option value="${p.id}" ${x.produto_id === p.id ? 'selected' : ''}>Só quem tem ${esc(p.nome)}</option>`).join('')}</select></label>
+        <label class="campo" style="width:130px"><span>Ferramenta</span><input id="pFer" value="${esc(x.ferramenta || '')}"></label></div>
+      <label class="campo"><span>Texto do prompt</span><textarea id="pTxt" class="notas" style="min-height:220px">${esc(PR.textos[id] || '')}</textarea></label>
+      <label class="so-contas" style="margin-top:8px"><input type="checkbox" id="pPub" ${x.publicado ? 'checked' : ''}> publicado (as alunas veem)</label>
+      <div class="acoes"><button class="btn btn-terra" data-salvar-p="${id || ''}">Salvar</button>${id ? `<button class="btn btn-fantasma" data-apagar-p="${id}">Apagar</button>` : ''}<button class="btn btn-fantasma" data-fechar>Cancelar</button></div></div></div>`;
+    document.body.appendChild(v);
+    v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-fechar]')) v.remove(); });
+  }
+  async function salvarPrompt(id) {
+    const g = k => document.getElementById(k);
+    const linha = { titulo: g('pTit').value.trim(), descricao: g('pDesc').value.trim() || null, categoria: g('pCat').value, produto_id: g('pProd').value || null, ferramenta: g('pFer').value.trim() || null, publicado: g('pPub').checked };
+    const texto = g('pTxt').value.trim();
+    if (!linha.titulo || !texto) { toast('Preencha o título e o texto'); return; }
+    const r = id ? await sb.from('prompts').update(linha).eq('id', id).select().single() : await sb.from('prompts').insert(linha).select().single();
+    if (r.error) { toast('Erro: ' + r.error.message); return; }
+    const t = await sb.from('prompts_texto').upsert({ prompt_id: r.data.id, texto }, { onConflict: 'prompt_id' });
+    if (t.error) { toast('Erro no texto: ' + t.error.message); return; }
+    document.querySelectorAll('.veu').forEach(v => v.remove()); toast('Prompt salvo ✓'); PR.lista = null; render(false);
+  }
+
   const NOMES_BREVE = { prompts: 'Prompts', comunidade: 'Comunidade', vagas: 'Oportunidades', indica: 'Leva Junto' };
   const pgBreve = id => S.admin && NOMES_BREVE[id] ? `<div class="pagina previa-pag"><div class="previa-aviso"><span>👀 <b>Prévia só pra admins</b> · ${esc(NOMES_BREVE[id])} com dados de exemplo (o protótipo). As alunas ainda veem "em breve".</span></div>
     <iframe class="previa-frame" src="prototipo/index.html?embed=1&p=aluna#/${id}" title="Prévia: ${esc(NOMES_BREVE[id])}"></iframe></div>`
@@ -383,7 +469,8 @@
   }
 
   /* ── ADMIN ────────────────────────────────────────────────────── */
-  const A = { alunas: null, vendas: null, acessos: null, aba: 'alunas', busca: '', filtroProd: '', plat: '' };
+  const A = { alunas: null, vendas: null, acessos: null, aba: 'alunas', busca: '', filtroProd: '', plat: '', ordem: 'recente' };
+  const ORDENS = { recente: ['Última compra', (a, b) => new Date(b.ultima_compra || 0) - new Date(a.ultima_compra || 0)], investido: ['Quem mais investiu', (a, b) => (+b.investido || 0) - (+a.investido || 0)], modulos: ['Mais módulos', (a, b) => (b.produtos_ativos || 0) - (a.produtos_ativos || 0) || (+b.investido || 0) - (+a.investido || 0)], compras: ['Mais compras', (a, b) => (b.compras || 0) - (a.compras || 0)], nome: ['Nome (A-Z)', (a, b) => (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR')] };
   async function carregarAdmin() {
     const [al, ve, ac] = await Promise.all([
       sb.from('admin_alunas').select('*').order('ultima_compra', { ascending: false, nullsFirst: false }).limit(5000),
@@ -412,11 +499,11 @@
     let corpo = '';
     if (A.aba === 'alunas') {
       const q = A.busca.toLowerCase();
-      const lista = A.alunas.filter(a => (A.soContas ? a.tem_conta : true) && (!q || (a.email + ' ' + (a.nome || '') + ' ' + (a.instagram || '')).toLowerCase().includes(q)) && (!A.filtroProd || (a.produtos || '').includes(produto(A.filtroProd)?.nome || '§')));
+      const lista = A.alunas.filter(a => (A.soContas ? a.tem_conta : true) && (!q || (a.email + ' ' + (a.nome || '') + ' ' + (a.instagram || '')).toLowerCase().includes(q)) && (!A.filtroProd || (a.produtos || '').includes(produto(A.filtroProd)?.nome || '§'))).sort(ORDENS[A.ordem][1]);
       corpo = `<div class="adm-filtros"><input class="adm-busca" id="admBusca" placeholder="Buscar por nome, e-mail ou @" value="${esc(A.busca)}">
-        <select id="admProd"><option value="">Todos os módulos</option>${S.produtos.filter(p => p.id !== 'gratis').map(p => `<option value="${p.id}" ${A.filtroProd === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select><label class="so-contas"><input type="checkbox" id="admContas" ${A.soContas ? 'checked' : ''}> só quem criou conta</label><small>${lista.length} resultado(s)</small></div>
-        <div class="card adm-tabela"><table><tr><th>Aluna</th><th>Módulos</th><th>Compras</th><th>Investido</th><th>Última compra</th></tr>
-        ${lista.slice(0, 400).map(a => `<tr class="clicavel" data-ficha="${esc(a.email)}"><td><b>${esc(a.nome || '—')}</b><small>${esc(a.email)}${a.instagram ? ' · @' + esc(String(a.instagram).replace('@', '')) : ''}</small>${a.tem_conta ? '<span class="chip chip-ok" style="font-size:9.5px;margin-top:4px;display:inline-block">tem conta</span>' : ''}</td><td>${a.produtos ? a.produtos.split(', ').map(n => `<span class="mini-chip on">${esc(n)}</span>`).join('') : '<span style="color:var(--texto2)">nenhum</span>'}</td><td>${a.compras}</td><td>${brl(a.investido)}</td><td>${dataBR(a.ultima_compra)}</td></tr>`).join('')}</table></div>`;
+        <select id="admProd"><option value="">Todos os módulos</option>${S.produtos.filter(p => p.id !== 'gratis').map(p => `<option value="${p.id}" ${A.filtroProd === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select><select id="admOrdem">${Object.entries(ORDENS).map(([k, [t]]) => `<option value="${k}" ${A.ordem === k ? 'selected' : ''}>Ordenar: ${t}</option>`).join('')}</select><label class="so-contas"><input type="checkbox" id="admContas" ${A.soContas ? 'checked' : ''}> só quem criou conta</label><small>${lista.length} resultado(s)</small></div>
+        <div class="card adm-tabela"><table><tr><th>#</th><th>Aluna</th><th>Módulos</th><th>Compras</th><th>Investido</th><th>Última compra</th></tr>
+        ${lista.slice(0, 400).map((a, i) => `<tr class="clicavel" data-ficha="${esc(a.email)}"><td style="color:var(--texto2)">${i + 1}</td><td><b>${esc(a.nome || '—')}</b><small>${esc(a.email)}${a.instagram ? ' · @' + esc(String(a.instagram).replace('@', '')) : ''}</small>${a.tem_conta ? '<span class="chip chip-ok" style="font-size:9.5px;margin-top:4px;display:inline-block">tem conta</span>' : ''}</td><td>${a.produtos ? a.produtos.split(', ').map(n => `<span class="mini-chip on">${esc(n)}</span>`).join('') : '<span style="color:var(--texto2)">nenhum</span>'}</td><td>${a.compras}</td><td>${brl(a.investido)}</td><td>${dataBR(a.ultima_compra)}</td></tr>`).join('')}</table></div>`;
     } else if (A.aba === 'vendas') {
       const lista = A.vendas.filter(v => !A.plat || v.plataforma === A.plat);
       corpo = `<div class="adm-filtros"><select id="admPlat"><option value="">Kiwify e Hotmart</option><option value="kiwify" ${A.plat === 'kiwify' ? 'selected' : ''}>Só Kiwify</option><option value="hotmart" ${A.plat === 'hotmart' ? 'selected' : ''}>Só Hotmart</option></select><small>${lista.length} venda(s) · mostrando as 300 mais recentes</small></div>
@@ -488,6 +575,13 @@
       S.notas[id] = texto; document.getElementById('notaSalva').textContent = '✓ salva agora'; toast('Anotação salva'); return;
     }
     if ((el = q('[data-copiar-prompt]'))) { navigator.clipboard?.writeText(document.getElementById('materiais').dataset.prompt || ''); toast('Prompt copiado! Cola no Claude.'); return; }
+    if ((el = q('[data-copiar-p]'))) { navigator.clipboard?.writeText(PR.textos[el.dataset.copiarP] || ''); toast('Prompt copiado! Cola no Claude.'); return; }
+    if ((el = q('[data-ver-prompt]'))) { verPrompt(el.dataset.verPrompt); return; }
+    if ((el = q('[data-cat-p]'))) { PR.cat = el.dataset.catP; render(false); return; }
+    if ((el = q('[data-novo-p]'))) { editarPrompt(null); return; }
+    if ((el = q('[data-editar-p]'))) { editarPrompt(el.dataset.editarP); return; }
+    if ((el = q('[data-salvar-p]'))) { el.disabled = true; await salvarPrompt(el.dataset.salvarP || null); el.disabled = false; return; }
+    if ((el = q('[data-apagar-p]'))) { if (!confirm('Apagar este prompt?')) return; const { error } = await sb.from('prompts').delete().eq('id', el.dataset.apagarP); if (error) { toast('Erro: ' + error.message); return; } document.querySelectorAll('.veu').forEach(v => v.remove()); toast('Prompt apagado'); PR.lista = null; render(false); return; }
     if ((el = q('[data-slide]'))) { irSlide(slideAtual + +el.dataset.slide); return; }
     if ((el = q('[data-ponto]'))) { irSlide(+el.dataset.ponto); return; }
     if ((el = q('[data-sair]'))) { await sb.auth.signOut(); location.hash = ''; location.reload(); return; }
@@ -511,12 +605,15 @@
     if (q('.menu nav a') && innerWidth <= 760) document.getElementById('menu').classList.remove('aberto');
   });
   document.addEventListener('input', e => {
+    if (e.target.id === 'buscaP') { PR.busca = e.target.value; clearTimeout(window.__tBuscaP); window.__tBuscaP = setTimeout(() => { render(false); const i = document.getElementById('buscaP'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); }
     if (e.target.id === 'admBusca') { A.busca = e.target.value; clearTimeout(window.__tBusca); window.__tBusca = setTimeout(() => { render(false); const i = document.getElementById('admBusca'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); }
   });
   document.addEventListener('change', e => {
     if (e.target.id === 'admProd') { A.filtroProd = e.target.value; render(false); }
     if (e.target.id === 'admPlat') { A.plat = e.target.value; render(false); }
     if (e.target.id === 'admContas') { A.soContas = e.target.checked; render(false); }
+    if (e.target.id === 'admOrdem') { A.ordem = e.target.value; render(false); }
+    if (e.target.id === 'soP') { PR.so = e.target.value; render(false); }
   });
   document.getElementById('abreMenu').onclick = () => document.getElementById('menu').classList.toggle('aberto');
 
@@ -536,10 +633,10 @@
     if (!S.user || !S.pronto) return;
     document.body.classList.remove('tela-cheia');
     const [r, id] = rotaAtual();
-    const pg = { home: pgHome, minhas: pgMinhas, continuar: pgContinuar, gratis: pgGratis, loja: pgLoja, perfil: pgPerfil, suporte: pgSuporte, admin: pgAdmin, breve: () => pgBreve(id), produto: () => pgProduto(id), aula: () => pgAula(id) }[r] || pg404;
+    const pg = { home: pgHome, minhas: pgMinhas, continuar: pgContinuar, gratis: pgGratis, loja: pgLoja, prompts: pgPrompts, perfil: pgPerfil, suporte: pgSuporte, admin: pgAdmin, breve: () => id === 'prompts' ? pgPrompts() : pgBreve(id), produto: () => pgProduto(id), aula: () => pgAula(id) }[r] || pg404;
     const y = scrollY;
     document.getElementById('app').innerHTML = pg();
-    menu(r === 'produto' || r === 'aula' ? 'minhas' : r === 'breve' ? 'breve/' + id : r);
+    menu(r === 'produto' || r === 'aula' ? 'minhas' : r === 'breve' ? (id === 'prompts' ? 'prompts' : 'breve/' + id) : r);
     if (rolarTopo) scrollTo(0, 0); else scrollTo(0, y);
     if (document.getElementById('carrossel')) irSlide(rolarTopo ? 0 : slideAtual);
   }

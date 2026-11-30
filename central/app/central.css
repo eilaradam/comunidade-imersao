@@ -33,3 +33,17 @@ a.mod { color: inherit; text-decoration: none; }
 .previa-pag { padding-top: 18px; }
 .previa-aviso { background: rgba(248,240,192,.07); border: 1px solid rgba(248,240,192,.25); color: var(--creme-titulo); border-radius: 12px; padding: 10px 14px; font-size: 13.5px; margin-bottom: 12px; }
 .previa-frame { width: 100%; height: calc(100vh - 110px); border: 1px solid var(--linha); border-radius: 16px; background: var(--fundo); }
+/* Prompts + ponte da aula grátis (v5) */
+.prompt-card { display: flex; flex-direction: column; }
+.prompt-card .pe { margin-top: auto; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.prompt-card .pv-ver { color: var(--terra); font-size: 13px; font-weight: 600; }
+.ponte { display: flex; align-items: center; gap: 18px; margin-top: 22px; padding: 18px 20px; border-radius: 16px; background: linear-gradient(120deg, rgba(216,112,88,.16), rgba(216,112,88,.04)); border: 1px solid rgba(216,112,88,.35); }
+.ponte img { width: 88px; height: 88px; object-fit: cover; border-radius: 12px; flex: none; }
+.ponte small { color: var(--terra); font-weight: 700; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+.ponte h3 { font-family: 'Poppins'; color: var(--creme-titulo); font-size: 19px; margin-top: 4px; }
+.ponte p { color: var(--texto2); font-size: 14px; margin-top: 2px; }
+.ponte > div:nth-last-child(2), .ponte > div:first-child:not(.ponte-acao) { flex: 1; }
+.ponte-acao { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.ponte-acao b { font-family: 'Poppins'; font-size: 22px; color: #fff; }
+.ponte-acao small { color: var(--texto2); text-transform: none; letter-spacing: 0; font-weight: 500; }
+@media (max-width: 760px) { .ponte { flex-wrap: wrap; } .ponte img { width: 64px; height: 64px; } .ponte-acao { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; } }
