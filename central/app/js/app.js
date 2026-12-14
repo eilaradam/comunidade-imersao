@@ -112,7 +112,7 @@
   function abrirSimulacao() {
     const v = document.createElement('div'); v.className = 'veu';
     v.innerHTML = `<div class="modal modal-envio" role="dialog"><div class="corpo"><button class="fechar" data-fechar>✕</button>
-      <h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">👀 Ver como aluna</h2>
+      <h2 class="poppins" style="font-size: 18px;color:var(--creme-titulo)">👀 Ver como aluna</h2>
       <p style="color:var(--texto2)">Marque o que essa aluna comprou. A Central vira exatamente o que ela vê: o resto fica bloqueado e o Admin some. Nada muda no banco.</p>
       <div class="sim-lista">${S.produtos.filter(p => p.id !== 'gratis' && p.status !== 'em-breve').map(p => `<label class="so-contas"><input type="checkbox" value="${p.id}" class="simP"> ${esc(p.nome)}</label>`).join('')}</div>
       <div class="acoes"><button class="btn btn-terra" data-sim-ok>Ver como aluna</button><button class="btn btn-fantasma" data-fechar>Cancelar</button></div></div></div>`;
@@ -150,6 +150,7 @@
       ...p,
       modulos: (p.modulos || []).sort((a, b) => a.ordem - b.ordem).map(m => ({ ...m, aulas: (m.aulas || []).filter(a => a.publicada !== false).sort((a, b) => a.ordem - b.ordem) })),
     }));
+    S.produtos.forEach((p, i) => { p.capa_url = arte(i, 0); p.banner_url = null; p.modulos.forEach((m, k) => { m.foto_url = arte(i, k + 1); }); });
     S.admin = !!(adm.data && adm.data.length);
     // links protegidos (sql 020): 30% OFF só pra aluna, agenda só pra quem comprou
     const [la, lg] = await Promise.all([sb.from('produtos_aluna').select('*'), sb.from('produtos_agenda').select('*')]);
@@ -237,6 +238,19 @@
     if (r?.error) { const m = document.getElementById('msgLogin'); m.className = 'cad-nota msg-erro'; m.textContent = traduz(r.error.message); }
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-modo]'); if (b && !S.pronto) { modoEntrada = b.dataset.modo; telaLogin(); } });
+
+  /* Capas ilustradas (prévia): cor por curso, estrela da Central e faixas. Sem foto. */
+  const PALETA = [['#D87058', '#FFF6DF', '#1B1B1B'], ['#1B1B1B', '#D87058', '#FFF6DF'], ['#E9B949', '#1B1B1B', '#FFF6DF'], ['#7D8F69', '#FFF6DF', '#1B1B1B'],
+    ['#2F5D62', '#E9B949', '#FFF6DF'], ['#F3E6C4', '#D87058', '#1B1B1B'], ['#B9563F', '#F3E6C4', '#1B1B1B']];
+  function arte(i, v) {
+    const [bg, a, b] = PALETA[i % PALETA.length];
+    const cx = [1100, 500, 1150, 420, 800][v % 5], cy = [760, 880, 820, 740, 860][v % 5], r = [330, 260, 300, 240, 280][v % 5];
+    const raios = Array.from({ length: 8 }, (_, k) => { const t = k * Math.PI / 4; return `<line x1="${cx}" y1="${cy}" x2="${(cx + Math.cos(t) * r).toFixed(0)}" y2="${(cy + Math.sin(t) * r).toFixed(0)}"/>`; }).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1600" preserveAspectRatio="xMidYMid slice"><rect width="1600" height="1600" fill="${bg}"/>
+      <g stroke="${a}" stroke-linecap="round" fill="none"><path d="M-100 ${1300 - v * 60} L1700 ${700 - v * 60}" stroke-width="90" opacity=".9"/><path d="M-100 ${1450 - v * 60} L1700 ${850 - v * 60}" stroke-width="22" opacity=".9"/></g>
+      <g stroke="${b}" stroke-width="46" stroke-linecap="round">${raios}</g><circle cx="${1600 - cx / 2}" cy="${300 + v * 40}" r="26" fill="${b}"/></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
 
   /* ── MENU ─────────────────────────────────────────────────────── */
   const MEUS = (new URLSearchParams(location.search).get('meus') || 'H').toUpperCase();
@@ -332,7 +346,7 @@
     const ytBreve = () => `<div class="pv-yt breve"><span class="pv-yt-img"><em>${ic('play', 'fill="currentColor" stroke="none"')}</em><i>em breve</i></span><b>Aula nova chegando</b><small>grátis</small></div>`;
     const ferrs = SECOES.filter(([k, , d]) => d && k !== 'outro').map(([k, , d, cor, em]) => `<a class="pv-ferr" href="#/prompts" data-ferr="${k}"><span style="background:${cor}">${em}</span><b>${esc(CATS[k].replace(/^\S+\s/, m => /[a-zà-ú]/i.test(m) ? m : ''))}</b><small>${esc(d)}</small></a>`);
     const prat = (t, itens) => itens.length ? `<section class="pv-prat"><h2>${t}</h2><div class="pv-fila">${itens.join('')}</div></section>` : '';
-    const slides = [`<div class="slide slide-html"><div class="banner pv-banner">${rabisco()}<img class="foto" src="img/lara-banner.png" alt="Lara Dam">${estrela('e1')}${estrela('e2')}
+    const slides = [`<div class="slide slide-html"><div class="banner pv-banner">${rabisco()}${estrela('e1')}${estrela('e2')}
       <div class="txt"><div class="eyebrow">Oi, ${esc(nomeAluna())}</div><h1>Central da Lara</h1></div></div></div>`];
     cursos.filter(p => p.banner_url).sort((a, b) => (S.acessos.has(b.id) ? 1 : 0) - (S.acessos.has(a.id) ? 1 : 0)).forEach(p => {
       const tem = S.acessos.has(p.id);
@@ -453,8 +467,8 @@
     const travada = x => !dono && !livre({ ...x, prod: a.prod, idx: a.lista.findIndex(y => y.id === x.id) });
     const cad = '<span class="cad-lat"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>';
     const grupos = a.prod.modulos.map((m, mi) => `<div class="gm">Módulo ${mi + 1} · ${esc(m.titulo)}</div>` + m.aulas.map(x => travada(x)
-      ? `<div class="item-lat trava" data-desbloquear="${a.prod.id}" title="Aula bloqueada">${cad}<img src="${esc(m.foto_url || a.prod.capa_url)}" alt=""><div class="t">${esc(x.titulo)}<small>${dur(x.duracao_seg)}</small></div></div>` : `
-      <div class="item-lat ${x.id === id ? 'atual' : ''}" data-aula="${x.id}">${!dono && x.id === id ? '<span class="tag-gratis">grátis</span>' : `<span class="check ${S.prog[x.id]?.concluida ? 'on' : ''}" data-check="${x.id}"></span>`}<img src="${esc(m.foto_url || a.prod.capa_url)}" alt=""><div class="t">${esc(x.titulo)}<small>${dur(x.duracao_seg)}</small></div></div>`).join('')).join('');
+      ? `<div class="item-lat trava" data-desbloquear="${a.prod.id}" title="Aula bloqueada">${cad}<img src="${esc(m.foto_url || a.prod.capa_url)}" alt=""><div class="t">${esc(semEmoji(x.titulo))}<small>${dur(x.duracao_seg)}</small></div></div>` : `
+      <div class="item-lat ${x.id === id ? 'atual' : ''}" data-aula="${x.id}">${!dono && x.id === id ? '<span class="tag-gratis">grátis</span>' : `<span class="check ${S.prog[x.id]?.concluida ? 'on' : ''}" data-check="${x.id}"></span>`}<img src="${esc(m.foto_url || a.prod.capa_url)}" alt=""><div class="t">${esc(semEmoji(x.titulo))}<small>${dur(x.duracao_seg)}</small></div></div>`).join('')).join('');
     setTimeout(() => carregarConteudo(id), 0);
     return `<div class="pagina">
       <div class="migalha"><a href="#/home">Home</a> › ${a.prod.id === 'gratis' ? '<a href="#/gratis">Aulas gratuitas</a>' : `<a href="#/produto/${a.prod.id}">${esc(a.prod.nome)}</a>`}${a.mod.titulo !== a.prod.nome ? ` › <span>${esc(a.mod.titulo)}</span>` : ''}</div>
@@ -472,7 +486,7 @@
           ${ant ? `<a class="btn btn-fantasma btn-p" href="#/aula/${ant.id}">${ic('anterior')} Anterior</a>` : ''}
           ${prox ? (travada(prox) ? `<button class="pv-prox-trava" data-desbloquear="${a.prod.id}"><span class="cad-lat">🔒</span><span><small>Próxima aula</small><b>${esc(prox.titulo)}</b></span><span class="btn btn-terra btn-p">${ic('zap')} Desbloquear${a.prod.preco ? ' por ' + brl(oferta(a.prod).preco) : ''}</span></button>` : `<a class="btn btn-fantasma btn-p" href="#/aula/${prox.id}" style="margin-left:auto">Próxima ${ic('proxima')}</a>`) : ''}</div>
         <div class="caixa" id="materiais" hidden></div>
-        <div class="caixa"><h3>📝 Minhas anotações</h3><p style="color:var(--texto2);font-size:13.5px">Só você vê. Ficam guardadas nesta aula.</p>
+        <div class="caixa"><h3>📝 Minhas anotações</h3><p style="color:var(--texto2);font-size: 14px">Só você vê. Ficam guardadas nesta aula.</p>
           <textarea class="notas" id="txtNota" placeholder="Anote o que quer lembrar desta aula…">${esc(S.notas[id] || '')}</textarea>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><small style="color:var(--texto2)" id="notaSalva">${S.notas[id] ? '✓ salva' : ''}</small><button class="btn btn-fantasma btn-p" data-salvar-nota="${id}">Salvar anotação</button></div></div>
         ${ponte(a)}
@@ -518,7 +532,7 @@
       <div class="trilho" style="margin-top:20px;flex-wrap:wrap">${meus.map(p => `<a class="mod" href="#/produto/${p.id}" style="width:220px"><div class="capa"><img class="ft" src="${esc(p.capa_url)}" alt="">${faixas(1)}<div class="tit">${esc(p.nome)}</div><div class="play"><span>${ic('play', 'fill="#fff" stroke="none"')}</span></div></div>
         <div class="rodape"><b>${esc(p.nome)}</b><small>${totalAulas(p) ? `${feitasDe(p)} de ${totalAulas(p)} aulas · ${pct(p)}%` : 'aulas em gravação'}</small><div class="barra"><i style="width:${pct(p)}%"></i></div></div></a>`).join('')}</div>
       ${favs.length ? `<section class="secao"><div class="secao-cab"><div><h2>♥ Minhas favoritas</h2></div></div><div class="trilho">${favs.map(a => cardLand(a)).join('')}</div></section>` : ''}
-      ${notas.length ? `<section class="secao"><div class="secao-cab"><div><h2>📝 Aulas com anotação</h2></div></div><div class="grade">${notas.map(a => `<a class="card" href="#/aula/${a.id}"><small style="color:var(--terra);font-weight:700;font-size:11px">${esc(a.prod.nome)}</small><h3 style="margin-top:4px">${esc(a.titulo)}</h3><p>${esc(S.notas[a.id].slice(0, 120))}</p></a>`).join('')}</div></section>` : ''}</div>`;
+      ${notas.length ? `<section class="secao"><div class="secao-cab"><div><h2>📝 Aulas com anotação</h2></div></div><div class="grade">${notas.map(a => `<a class="card" href="#/aula/${a.id}"><small style="color:var(--terra);font-weight:700;font-size: 12px">${esc(a.prod.nome)}</small><h3 style="margin-top:4px">${esc(a.titulo)}</h3><p>${esc(S.notas[a.id].slice(0, 120))}</p></a>`).join('')}</div></section>` : ''}</div>`;
   }
   const pgContinuar = () => { const c = paraContinuar(); return `<div class="pagina"><h1 class="titulo-pag">Continuar assistindo</h1><p class="sub-pag">A próxima aula de cada módulo seu.</p><div class="trilho" style="margin-top:20px;flex-wrap:wrap">${c.length ? c.map(a => cardLand(a)).join('') : '<p class="sub-pag">Nada pela metade por aqui.</p>'}</div></div>`; };
   const pgGratis = () => { const g = produto('gratis'); return `<div class="pagina"><h1 class="titulo-pag">Aulas gratuitas</h1><p class="sub-pag">Liberadas pra qualquer pessoa com conta.</p><div class="trilho" style="margin-top:20px;flex-wrap:wrap">${g ? listaAulas(g).map(a => cardLand(a, S.prog[a.id]?.concluida ? 'Assistida' : 'Grátis')).join('') : ''}</div></div>`; };
@@ -575,10 +589,10 @@
       for (const f of (todos?.all || []).filter(f => f.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id });
       const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Celular ' + new Date().toLocaleDateString('pt-BR') + ' ' + Math.random().toString(36).slice(2, 6) });
       if (error) { toast('Não deu: ' + error.message); return; }
-      veu(`<h2 class="poppins" style="font-size:22px;color:var(--creme-titulo)">Ligar o código do celular</h2>
+      veu(`<h2 class="poppins" style="font-size: 26px;color:var(--creme-titulo)">Ligar o código do celular</h2>
         <p><b>1.</b> Abra o app autenticador no celular (Google Authenticator, Authy ou Senhas do iPhone) e escaneie:</p>
-        <div style="background:#fff;border-radius:12px;padding:12px;width:fit-content;margin:12px 0"><img src="${esc(data.totp.qr_code)}" alt="QR code" width="180" height="180"></div>
-        <p style="font-size:13px;color:var(--texto2)">Não consegue escanear? Digite esta chave no app: <code style="user-select:all">${esc(data.totp.secret)}</code></p>
+        <div style="background:#fff;border-radius: 14px;padding:12px;width:fit-content;margin:12px 0"><img src="${esc(data.totp.qr_code)}" alt="QR code" width="180" height="180"></div>
+        <p style="font-size: 14px;color:var(--texto2)">Não consegue escanear? Digite esta chave no app: <code style="user-select:all">${esc(data.totp.secret)}</code></p>
         <p style="margin-top:12px"><b>2.</b> Digite o código de 6 números que aparece no app:</p>
         <label class="campo"><input id="cod2fa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label>
         <button class="btn btn-terra btn-p" style="margin-top:12px" data-mfa-confirmar="${esc(data.id)}">Confirmar e ligar</button>`);
@@ -599,7 +613,7 @@
     S.mfa = []; toast('Código desligado'); render(false);
   }
   function excluirConta() {
-    veu(`<h2 class="poppins" style="font-size:22px;color:var(--creme-titulo)">Excluir minha conta</h2>
+    veu(`<h2 class="poppins" style="font-size: 26px;color:var(--creme-titulo)">Excluir minha conta</h2>
       <p>Isso apaga de vez seu perfil, progresso, anotações, favoritas, certificados e mensagens da comunidade. <b>Não dá pra desfazer.</b></p>
       <p>Seus módulos comprados continuam ligados ao seu e-mail: se criar uma conta nova com ele, eles voltam.</p>
       <label class="campo" style="margin-top:12px"><span>Pra confirmar, escreva EXCLUIR</span><input id="txtExcluir" autocomplete="off"></label>
@@ -683,6 +697,7 @@
         ? (setTimeout(carregarZap, 0), `<a id="zapSup" class="btn btn-terra btn-p" style="margin-top:14px" target="_blank" rel="noopener" hidden>Chamar no WhatsApp</a><p id="zapEspera" style="margin-top:14px;color:var(--texto2)">Carregando o contato…</p>`)
         : `<p style="margin-top:14px;color:var(--texto2)">O WhatsApp de suporte é liberado pra quem já é aluna. Comprou com outro e-mail? Chama no Instagram:</p><a class="btn btn-fantasma btn-p" style="margin-top:10px" href="https://instagram.com/eilaradam" target="_blank" rel="noopener">Chamar no Instagram</a>`}</div></div>`;
   /* ── PROMPTS ──────────────────────────────────────────────────── */
+  const semEmoji = t => (t || '').replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '');
   const PR = { lista: null, textos: {}, cat: 'todos', busca: '', so: '', grupo: '' };
   async function carregarPrompts() {
     const [v, t] = await Promise.all([
@@ -707,7 +722,7 @@
     ['conteudo', 'Prompts de conteúdo', 'Bio, posicionamento e pauta da semana.', '#6B4E1F', '🗓️'],
     ['roteiro', 'Prompts de roteiro', 'Roteiro pra marca, ganchos e aprovação.', '#2B2B3F', '📝'],
     ['manager', 'Prompts do Manager', '', '#3F2B3A', '📊'],
-    ['outro', 'Outros prompts', '', '#333', '✨'],
+    ['outro', 'Outros prompts', '', '#1B1B1B', '✨'],
   ];
   const CATS = Object.fromEntries([['todos', 'Todos'], ...SECOES.map(([k, t]) => [k, t.replace(/^Prompts (de |do |avançados de )?/, '').replace(/^./, c => c.toUpperCase())])]);
   CATS.portfolio = 'Portfólio avançado';
@@ -723,18 +738,18 @@
     return `<div class="card prompt-arte ${ok ? '' : 'travado-m'}" ${!x.publicado ? 'style="opacity:.55"' : ''}>
       <button class="arte-bt" ${ok ? `data-ver-prompt="${x.id}"` : `data-desbloquear="${esc(x.produto_id)}"`}>${capaArte(x, i)}</button>
       <div class="modelo-info"><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip ${ok ? (pr ? 'chip-ok' : 'chip-terra') : 'chip-lock'}">${pr ? (ok ? '✓ ' : '🔒 ') + esc(pr.nome) : 'Grátis'}</span>${!x.publicado ? '<span class="chip chip-breve">rascunho</span>' : ''}</div>
-        <h3>${esc(x.titulo)}</h3>${x.descricao ? `<p class="resumo">${esc(x.descricao)}</p>` : ''}
+        <h3>${esc(semEmoji(x.titulo))}</h3>${x.descricao ? `<p class="resumo">${esc(x.descricao)}</p>` : ''}
         <div class="pe">${ok ? `<button class="pv-ver" data-ver-prompt="${x.id}">ver o prompt</button><button class="btn btn-terra btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar</button>` : `<span></span><button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
         ${S.admin ? `<div style="text-align:right;margin-top:6px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div></div>`;
   }
   function cardModelo(x) {
     const ok = promptLivre(x), demo = ok ? (PR.demos[x.id] || x.demo_url) : null;
-    const capa = `<img src="${esc(x.capa_url)}" alt="${esc(x.titulo)}" loading="lazy">`;
+    const capa = `<img src="${esc(x.capa_url)}" alt="${esc(semEmoji(x.titulo))}" loading="lazy">`;
     return `<div class="card modelo-card ${ok ? '' : 'travado-m'}">
       ${demo ? `<a class="modelo-capa" href="${esc(demo)}" target="_blank" rel="noopener">${capa}<span>Ver ao vivo ↗</span></a>`
         : `<button class="modelo-capa" data-desbloquear="${esc(x.produto_id)}">${capa}<span>🔒 ${ok ? 'Site ao vivo em breve' : 'Ver ao vivo libera com o módulo'}</span></button>`}
       <div class="modelo-info"><div style="display:flex;gap:6px;flex-wrap:wrap">${x.grupo ? `<span class="chip chip-lock">${esc(x.grupo)}</span>` : ''}${!ok ? '<span class="chip chip-lock">🔒 Portfólio</span>' : ''}${!x.publicado ? '<span class="chip chip-breve">rascunho</span>' : ''}</div>
-        <h3>${esc(x.titulo)}</h3>${x.descricao ? `<p class="resumo">${esc(x.descricao)}</p>` : ''}
+        <h3>${esc(semEmoji(x.titulo))}</h3>${x.descricao ? `<p class="resumo">${esc(x.descricao)}</p>` : ''}
         <div class="pe">${ok ? `${demo ? `<a class="pv-ver" href="${esc(demo)}" target="_blank" rel="noopener">ver o site</a>` : '<span></span>'}<button class="btn btn-terra btn-p" data-copiar-p="${x.id}">${ic('copiar')} Copiar prompt</button>` : `<span></span><button class="btn btn-terra btn-p" data-desbloquear="${esc(x.produto_id)}">🔒 Libera com o módulo</button>`}</div>
         ${S.admin ? `<div style="text-align:right;margin-top:6px"><button class="pv-ver" data-editar-p="${x.id}">editar</button></div>` : ''}</div></div>`;
   }
@@ -774,7 +789,7 @@
     if (!promptLivre(x)) { abrirModal(x.produto_id); return; }
     const v = document.createElement('div'); v.className = 'veu';
     v.innerHTML = `<div class="modal modal-envio" role="dialog"><div class="corpo"><button class="fechar" data-fechar>✕</button>
-      <h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">${esc(x.titulo)}</h2>${x.descricao ? `<p style="color:var(--texto2)">${esc(x.descricao)}</p>` : ''}
+      <h2 class="poppins" style="font-size: 18px;color:var(--creme-titulo)">${esc(semEmoji(x.titulo))}</h2>${x.descricao ? `<p style="color:var(--texto2)">${esc(x.descricao)}</p>` : ''}
       <pre class="previa" style="max-height:55vh;overflow:auto;-webkit-mask:none;mask:none">${esc(PR.textos[id] || '')}</pre>
       <div class="acoes"><button class="btn btn-terra" data-copiar-p="${id}">${ic('copiar')} Copiar prompt</button><button class="btn btn-fantasma" data-fechar>Fechar</button></div></div></div>`;
     document.body.appendChild(v);
@@ -784,8 +799,8 @@
     const x = (id && PR.lista.find(p => p.id === id)) || { titulo: '', descricao: '', categoria: PR.cat !== 'todos' ? PR.cat : 'portfolio', produto_id: '', ferramenta: 'Claude', ordem: 0, publicado: true };
     const v = document.createElement('div'); v.className = 'veu';
     v.innerHTML = `<div class="modal modal-envio" role="dialog"><div class="corpo"><button class="fechar" data-fechar>✕</button>
-      <h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">${id ? 'Editar prompt' : 'Novo prompt'}</h2>
-      <label class="campo"><span>Título</span><input id="pTit" value="${esc(x.titulo)}"></label>
+      <h2 class="poppins" style="font-size: 18px;color:var(--creme-titulo)">${id ? 'Editar prompt' : 'Novo prompt'}</h2>
+      <label class="campo"><span>Título</span><input id="pTit" value="${esc(semEmoji(x.titulo))}"></label>
       <label class="campo"><span>Descrição curta (opcional)</span><input id="pDesc" value="${esc(x.descricao || '')}"></label>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><label class="campo" style="flex:1"><span>Categoria</span><select id="pCat">${Object.entries(CATS).filter(([k]) => k !== 'todos').map(([k, t]) => `<option value="${k}" ${x.categoria === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="campo" style="flex:1"><span>Quem vê o texto</span><select id="pProd"><option value="">Grátis (qualquer conta)</option>${S.produtos.filter(p => p.id !== 'gratis').map(p => `<option value="${p.id}" ${x.produto_id === p.id ? 'selected' : ''}>Só quem tem ${esc(p.nome)}</option>`).join('')}</select></label>
@@ -858,7 +873,7 @@
   async function abrirSininho() {
     if (!X.avisos) await carregarAvisos();
     guardar('central-avisos-' + S.user.id, new Date().toISOString());
-    veu(`<h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">🔔 Avisos</h2>
+    veu(`<h2 class="poppins" style="font-size: 18px;color:var(--creme-titulo)">🔔 Avisos</h2>
       ${S.admin ? `<details class="adm-novo"><summary>+ Novo aviso (vai pro sininho de todas)</summary>
         <label class="campo"><span>Título</span><input id="avT" maxlength="120"></label><label class="campo"><span>Texto (opcional)</span><textarea id="avX" class="notas" maxlength="1000" style="min-height:70px"></textarea></label>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><label class="campo" style="flex:2"><span>Link (opcional: https://… ou #/aula/…)</span><input id="avL"></label><label class="campo" style="flex:1"><span>Pra quem</span><select id="avP"><option value="">Todas as contas</option>${S.produtos.filter(ehCurso).map(p => `<option value="${p.id}">Só quem tem ${esc(p.nome)}</option>`).join('')}</select></label></div>
@@ -910,7 +925,7 @@
         <label class="campo" style="flex:1"><span>Pra quem</span><select id="lvP"><option value="">Todas as contas</option>${S.produtos.filter(ehCurso).map(p => `<option value="${p.id}">Só quem tem ${esc(p.nome)}</option>`).join('')}</select></label></div>
         <button class="btn btn-terra btn-p" data-live-salvar>Salvar live</button></details>` : ''}
       <div class="lives">${prox.map(cardLive).join('') || '<div class="card" style="margin-top:18px;text-align:center;padding:30px"><h3>Nenhuma live marcada</h3><p>Quando tiver, aparece aqui e no 🔔 sininho.</p></div>'}</div>
-      ${passadas.length ? `<h3 class="poppins" style="margin-top:36px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">Já aconteceram</h3><div class="lives">${passadas.map(cardLive).join('')}</div>` : ''}</div>`;
+      ${passadas.length ? `<h3 class="poppins" style="margin-top:36px;font-size: 14px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">Já aconteceram</h3><div class="lives">${passadas.map(cardLive).join('')}</div>` : ''}</div>`;
   }
 
   /* Comunidade */
@@ -959,7 +974,7 @@
     const p = produto(pid); if (!p) return;
     let { data } = await sb.from('certificados').select('*').eq('produto_id', pid).eq('user_id', S.user.id).maybeSingle();
     if (!data) {
-      veu(`<h2 class="poppins" style="font-size:20px;color:var(--creme-titulo)">🎓 Seu certificado</h2><p style="color:var(--texto2)">Confira como seu nome vai aparecer. Depois de emitido, ele não muda.</p>
+      veu(`<h2 class="poppins" style="font-size: 18px;color:var(--creme-titulo)">🎓 Seu certificado</h2><p style="color:var(--texto2)">Confira como seu nome vai aparecer. Depois de emitido, ele não muda.</p>
         <label class="campo"><span>Nome completo</span><input id="certNome" maxlength="120" value="${esc(S.user.user_metadata?.nome || '')}"></label>
         <div class="acoes"><button class="btn btn-terra" data-cert-emitir="${pid}">Emitir certificado</button><button class="btn btn-fantasma" data-fechar>Agora não</button></div>`);
       return;
@@ -991,7 +1006,7 @@
       <div class="card passos-lj" style="margin-top:20px"><div><b>1</b><h3>Pegue o seu link</h3><p>Clique em "Quero meu link" no módulo que você quer indicar e faça o cadastro rapidinho na Kiwify.</p></div>
         <div><b>2</b><h3>Mande pra quem precisa</h3><p>Story, direct, WhatsApp. O link guarda a indicação por vários dias, mesmo se a pessoa comprar depois.</p></div>
         <div><b>3</b><h3>Receba sozinha</h3><p>Cada venda pelo seu link cai direto na sua conta da Kiwify. Ninguém precisa conferir nada na mão.</p></div></div>
-      <div class="ex-lista" style="margin-top:22px">${prods.map(p => `<div class="ex-linha" style="padding:10px 16px 10px 10px;display:flex;align-items:center;gap:14px"><img src="${esc(p.capa_url)}" alt="" style="width:52px;height:52px;border-radius:10px;object-fit:cover"><div class="ex-tit"><b>${esc(p.nome)}</b><small>${p.preco ? 'preço ' + brl(p.preco) : ''}</small></div>
+      <div class="ex-lista" style="margin-top:22px">${prods.map(p => `<div class="ex-linha" style="padding:10px 16px 10px 10px;display:flex;align-items:center;gap:14px"><img src="${esc(p.capa_url)}" alt="" style="width:52px;height:52px;border-radius: 8px;object-fit:cover"><div class="ex-tit"><b>${esc(p.nome)}</b><small>${p.preco ? 'preço ' + brl(p.preco) : ''}</small></div>
         ${p.afiliacao_url ? `<a class="btn btn-terra btn-p" href="${esc(linkSeguro(p.afiliacao_url))}" target="_blank" rel="noopener">Quero meu link</a>` : '<span class="chip chip-breve">em breve</span>'}</div>`).join('')}</div></div>`;
   }
 
@@ -1001,7 +1016,7 @@
     const ex = !lista.length && S.admin;
     const itens = lista.length ? lista : ex ? [{ nome: 'Nome da aluna', arroba: 'arroba', texto: 'Aqui entra o que ela falou do curso: o resultado que teve, em uma ou duas frases.' }, { nome: 'Outra aluna', arroba: 'arroba', texto: 'Fechei minha primeira campanha duas semanas depois de colocar o portfólio no ar.' }] : [];
     if (!itens.length) return '';
-    return `<h4>O que as alunas dizem ${ex ? '<span class="chip chip-breve" style="font-size:10px">EXEMPLO · só você vê</span>' : ''}</h4><div class="depos">${itens.slice(0, 6).map(d => `<div class="depo"><p>“${esc(d.texto)}”</p><small><b>${esc(d.nome)}</b>${d.arroba ? ' · @' + esc(String(d.arroba).replace(/^@/, '')) : ''}</small></div>`).join('')}</div>`;
+    return `<h4>O que as alunas dizem ${ex ? '<span class="chip chip-breve" style="font-size: 12px">EXEMPLO · só você vê</span>' : ''}</h4><div class="depos">${itens.slice(0, 6).map(d => `<div class="depo"><p>“${esc(d.texto)}”</p><small><b>${esc(d.nome)}</b>${d.arroba ? ' · @' + esc(String(d.arroba).replace(/^@/, '')) : ''}</small></div>`).join('')}</div>`;
   }
 
   /* ── DESBLOQUEAR (página de venda) ────────────────────────────── */
@@ -1017,7 +1032,7 @@
         ${(p.aprende || []).length ? `<h4>O que você aprende</h4><ul class="lista">${p.aprende.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${blocoDepoimentos(p)}
         ${aulas.length ? `<h4>${aulas.length} aulas · com ${esc(p.professora)}</h4><div class="aulas-prev">${aulas.map(a => a.gratis ? `<a class="gr" href="#/aula/${a.id}" data-fechar><span>▶ ${esc(a.titulo)} <em>grátis</em></span><span>${dur(a.duracao_seg)}</span></a>` : `<div><span>${esc(a.titulo)}</span><span>${dur(a.duracao_seg)}</span></div>`).join('')}</div>` : ''}
-        ${breve ? '' : `<div class="valor">${of.aluna ? `<small style="text-decoration:line-through;font-size:16px">${brl(p.preco)}</small>` : ''}<b>${brl(of.preco)}</b><small>${of.aluna ? '30% OFF por você já ser aluna' : 'ou parcelado no cartão'}</small></div>`}
+        ${breve ? '' : `<div class="valor">${of.aluna ? `<small style="text-decoration:line-through;font-size: 18px">${brl(p.preco)}</small>` : ''}<b>${brl(of.preco)}</b><small>${of.aluna ? '30% OFF por você já ser aluna' : 'ou parcelado no cartão'}</small></div>`}
         <div class="acoes">${breve ? (!S.interesses.has(p.id) ? `<button class="btn btn-terra" data-avisar="${p.id}" data-fechar>🔔 Quero ser avisada</button>` : '') : of.url ? `<a class="btn btn-terra" href="${esc(of.url)}" target="_blank" rel="noopener">${ic('zap')} Comprar e desbloquear</a>` : `<button class="btn btn-terra" disabled title="Link de compra ainda não cadastrado">${ic('zap')} Link de compra em breve</button>`}<button class="btn btn-fantasma" data-fechar>Agora não</button></div>
         <p class="nota">Compre com o mesmo e-mail desta conta (${esc(S.user.email)}). Pagamento seguro pela Kiwify; liberou, aparece colorido aqui.</p>
       </div></div>`;
@@ -1065,7 +1080,7 @@
       corpo = `<div class="adm-filtros"><input class="adm-busca" id="admBusca" placeholder="Buscar por nome, e-mail ou @" value="${esc(A.busca)}">
         <select id="admProd"><option value="">Todos os módulos</option>${S.produtos.filter(p => p.id !== 'gratis').map(p => `<option value="${p.id}" ${A.filtroProd === p.id ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select><select id="admOrdem">${Object.entries(ORDENS).map(([k, [t]]) => `<option value="${k}" ${A.ordem === k ? 'selected' : ''}>Ordenar: ${t}</option>`).join('')}</select><label class="so-contas"><input type="checkbox" id="admContas" ${A.soContas ? 'checked' : ''}> só quem criou conta</label><small>${lista.length} resultado(s)</small></div>
         <div class="card adm-tabela"><table><tr><th>#</th><th>Aluna</th><th>Módulos</th><th>Compras</th><th>Investido</th><th>Última compra</th></tr>
-        ${lista.slice(0, 400).map((a, i) => `<tr class="clicavel" data-ficha="${esc(a.email)}"><td style="color:var(--texto2)">${i + 1}</td><td><b>${esc(a.nome || '—')}</b><small>${esc(a.email)}${a.instagram ? ' · @' + esc(String(a.instagram).replace('@', '')) : ''}</small>${a.tem_conta ? '<span class="chip chip-ok" style="font-size:9.5px;margin-top:4px;display:inline-block">tem conta</span>' : ''}</td><td>${a.produtos ? a.produtos.split(', ').map(n => `<span class="mini-chip on">${esc(n)}</span>`).join('') : '<span style="color:var(--texto2)">nenhum</span>'}</td><td>${a.compras}</td><td>${brl(a.investido)}</td><td>${dataBR(a.ultima_compra)}</td></tr>`).join('')}</table></div>`;
+        ${lista.slice(0, 400).map((a, i) => `<tr class="clicavel" data-ficha="${esc(a.email)}"><td style="color:var(--texto2)">${i + 1}</td><td><b>${esc(a.nome || '—')}</b><small>${esc(a.email)}${a.instagram ? ' · @' + esc(String(a.instagram).replace('@', '')) : ''}</small>${a.tem_conta ? '<span class="chip chip-ok" style="font-size: 12px;margin-top:4px;display:inline-block">tem conta</span>' : ''}</td><td>${a.produtos ? a.produtos.split(', ').map(n => `<span class="mini-chip on">${esc(n)}</span>`).join('') : '<span style="color:var(--texto2)">nenhum</span>'}</td><td>${a.compras}</td><td>${brl(a.investido)}</td><td>${dataBR(a.ultima_compra)}</td></tr>`).join('')}</table></div>`;
     } else if (A.aba === 'vendas') {
       const lista = A.vendas.filter(v => !A.plat || v.plataforma === A.plat);
       corpo = `<div class="adm-filtros"><select id="admPlat"><option value="">Kiwify e Hotmart</option><option value="kiwify" ${A.plat === 'kiwify' ? 'selected' : ''}>Só Kiwify</option><option value="hotmart" ${A.plat === 'hotmart' ? 'selected' : ''}>Só Hotmart</option></select><small>${lista.length} venda(s) · mostrando as 300 mais recentes</small></div>
@@ -1114,7 +1129,7 @@
     const max = Math.max(1, ...meses.map(x => x.bruto));
     const NM = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
     return `<div class="adm-filtros"><select id="finAno">${(anos.length ? anos : [ano]).map(a => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select>
-        <label class="so-contas">Alíquota <input id="finAliq" type="number" step="0.1" min="0" max="40" value="${aliq}" style="width:70px;background:var(--sup);border:1px solid #3f3f46;border-radius:8px;padding:6px;color:inherit">%</label>
+        <label class="so-contas">Alíquota <input id="finAliq" type="number" step="0.1" min="0" max="40" value="${aliq}" style="width:70px;background:var(--sup);border:1px solid #3f3f46;border-radius: 8px;padding:6px;color:inherit">%</label>
         <select id="finBase"><option value="liquido" ${base === 'liquido' ? 'selected' : ''}>Imposto sobre o líquido</option><option value="bruto" ${base === 'bruto' ? 'selected' : ''}>Imposto sobre o bruto</option></select><button class="btn btn-fantasma btn-p" data-fin-salvar>Salvar alíquota</button></div>
       <div class="kpis"><div class="kpi"><small>Bruto (o que as alunas pagaram)</small><b>${brl(tot.bruto)}</b><em>${tot.n} vendas em ${ano}</em></div>
         <div class="kpi"><small>Taxas da Kiwify</small><b>${brl(tot.tx)}</b><em>juros do parcelamento + taxa</em></div>
@@ -1132,7 +1147,7 @@
     const ve = A.vendas.filter(x => (x.email || '').toLowerCase() === email);
     const v = document.createElement('div'); v.className = 'veu';
     v.innerHTML = `<div class="modal modal-envio" role="dialog"><div class="corpo"><button class="fechar" data-fechar>✕</button>
-      <h2 class="poppins" style="font-size:22px;color:var(--creme-titulo)">${esc(al.nome || email)}</h2><p style="color:var(--texto2)">${esc(email)}${al.instagram ? ' · @' + esc(String(al.instagram).replace('@', '')) : ''}</p>
+      <h2 class="poppins" style="font-size: 26px;color:var(--creme-titulo)">${esc(al.nome || email)}</h2><p style="color:var(--texto2)">${esc(email)}${al.instagram ? ' · @' + esc(String(al.instagram).replace('@', '')) : ''}</p>
       <h4>Módulos</h4>${ac.length ? ac.map(x => `<div class="material">${x.ativo ? '✅' : '⛔'} ${esc(produto(x.produto_id)?.nome || x.produto_id)} <small style="color:var(--texto2);margin-left:6px">${esc(x.origem)}</small>
         ${x.ativo ? `<button class="btn btn-fantasma btn-p" data-tirar="${esc(email)}|${esc(x.produto_id)}">Tirar acesso</button>` : `<button class="btn btn-fantasma btn-p" data-reativar="${esc(email)}|${esc(x.produto_id)}">Reativar</button>`}</div>`).join('') : '<p>Nenhum módulo.</p>'}
       <h4>Aparelhos</h4><div id="fichaAparelhos"><p>Carregando…</p></div>

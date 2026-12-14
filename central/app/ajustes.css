@@ -1,0 +1,44 @@
+/* Rodada de design (prévia) */
+body.claro { --fundo: #FBF8F3; --sup: #FFFFFF; --sup2: #F4EFE7; --texto: #1B1B1B; --texto2: #6B6259; --linha: #ECE5DA; background: var(--fundo); }
+body.claro main, body.claro .pagina { background: var(--fundo); }
+
+/* 3. menu no mesmo tom do fundo, amarelinho só no item ativo */
+body.claro .menu { background: var(--fundo); border-right: 1px solid var(--linha); }
+body.claro .menu nav a { color: #1B1B1B; }
+body.claro .menu nav a:hover { background: #F4EFE7; }
+body.claro .menu nav a.ativo { background: #FFEFA3; color: #1B1B1B; }
+body.claro .menu nav a.ativo svg { color: #1B1B1B; }
+body.claro .menu-ferr button { background: #F4EFE7; }
+.menu .menu-mini { border-top-color: var(--linha); }
+
+/* cartões brancos sobre o fundo quente */
+body.claro .pv-cont2, body.claro .pv-ferr, body.claro .mc-h, body.claro .mc-largo, body.claro .card { background: #fff; border-color: var(--linha); }
+
+/* 5. títulos de seção em letra normal, maiores e leves */
+.pv-prat h2 { font-family: 'Poppins', sans-serif; font-size: 18px; font-weight: 600; letter-spacing: -.01em; text-transform: none; color: #1B1B1B; }
+.pv-prat h2::first-letter { text-transform: uppercase; }
+.pv-nome { text-transform: none; font-size: 14px; color: #1B1B1B; }
+.pv-tit { font-family: 'Poppins', sans-serif; font-weight: 700; }
+
+/* capas ilustradas: sem véu escuro, cinza continua pra quem não tem */
+.pv-img::after { background: linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,0) 40%); }
+.pv-capa.sem .pv-img img { filter: grayscale(1) contrast(.85) brightness(1.05); opacity: .55; }
+.pv-capa.sem .pv-img { background: #D9D2C7; }
+
+/* banner de boas-vindas sem foto: estrelas e faixas */
+.pv-banner .txt h1 { font-size: 40px; }
+
+/* 6. Prompts: menos etiqueta, botão só ao passar o mouse */
+.modelo-info .chip + .chip { display: none; }
+@media (hover: hover) {
+  .modelo-card .pe .btn { opacity: 0; transform: translateY(4px); transition: opacity .2s, transform .2s; }
+  .modelo-card:hover .pe .btn, .modelo-card:focus-within .pe .btn { opacity: 1; transform: none; }
+}
+
+/* 9. teclado: contorno visível; animação reduzida pra quem pede */
+:focus-visible { outline: 2px solid #D87058; outline-offset: 2px; }
+.campo input:focus-visible, .campo textarea:focus-visible, textarea.notas:focus-visible, .adm-busca:focus-visible, .campo-busca input:focus-visible { outline: 2px solid #D87058; outline-offset: 0; }
+button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+.modal, .veu { overscroll-behavior: contain; }
+h1, h2, h3 { text-wrap: balance; }
