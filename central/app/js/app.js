@@ -47,6 +47,7 @@
     document.querySelectorAll('.toast').forEach(t => t.remove());
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
     document.body.appendChild(t); setTimeout(() => t.remove(), ms);
+    if (/^(Erro|Não consegui|Não deu)/.test(String(msg))) setTimeout(() => reportarErro('Aviso na tela: ' + msg), 0);
   }
 
   /* ── CONEXÃO ──────────────────────────────────────────────────── */
@@ -58,6 +59,28 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
     global: { headers: { 'x-aparelho': APARELHO } },
   });
+
+  /* ── CAÇA-BUGS: erro na tela de alguém vira aviso no admin e no celular da Lara ── */
+  const VERSAO = 'v16';
+  const ERR = { n: 0, vistos: new Set() };
+  function reportarErro(msg, detalhe = '') {
+    try {
+      if (window.__CENTRAL_MOCK__) return;
+      msg = String(msg || 'erro sem mensagem').replace(/\s+/g, ' ').trim().slice(0, 500);
+      const rota = '#/' + (location.hash.replace(/^#\/?/, '').split('/')[0] || 'home');
+      const chave = msg + rota;
+      if (ERR.n >= 5 || ERR.vistos.has(chave)) return;
+      ERR.n++; ERR.vistos.add(chave);
+      sb.from('erros_site').insert({ mensagem: msg, detalhe: String(detalhe || '').slice(0, 2000), rota, navegador: nomeAparelho(), versao: VERSAO }).then(() => {}, () => {});
+    } catch (_) {}
+  }
+  addEventListener('error', e => {
+    const f = e.filename || '';
+    if (!e.message || /^Script error/i.test(e.message) || /extension:\/\//.test(f)) return; // erro de extensão do navegador não é nosso
+    reportarErro(e.message, `${f.split('/').pop()}:${e.lineno}:${e.colno}\n${(e.error && e.error.stack) || ''}`);
+  });
+  addEventListener('unhandledrejection', e => { const r = e.reason || {}; reportarErro(r.message || String(r), r.stack || ''); });
+  addEventListener('securitypolicyviolation', e => reportarErro('Bloqueado pela proteção da página: ' + e.blockedURI, e.violatedDirective));
 
   /* ── ESTADO ───────────────────────────────────────────────────── */
   const S = { user: null, admin: false, produtos: [], acessos: new Set(), prog: {}, notas: {}, favs: new Set(), interesses: new Set(), pronto: false };
@@ -929,7 +952,7 @@
     const mais2 = comAcesso.filter(a => a.produtos_ativos >= 2).length;
     const media = comAcesso.length ? (comAcesso.reduce((t, a) => t + a.produtos_ativos, 0) / comAcesso.length) : 0;
     const semLigacao = {}; pagas.filter(v => !v.produto_id).forEach(v => { semLigacao[v.produto_nome] = (semLigacao[v.produto_nome] || 0) + 1; });
-    const abas = [['alunas', `Alunas e cadastros (${A.alunas.length})`], ['vendas', `Vendas (${A.vendas.length})`], ['financeiro', '💰 Financeiro'], ['liberar', 'Liberar acesso'], ['registro', '🔐 Registro']];
+    const abas = [['alunas', `Alunas e cadastros (${A.alunas.length})`], ['vendas', `Vendas (${A.vendas.length})`], ['financeiro', '💰 Financeiro'], ['liberar', 'Liberar acesso'], ['registro', '🔐 Registro'], ['erros', `🐞 Erros${Array.isArray(A.erros) ? ` (${A.erros.filter(x => !x.resolvido).length})` : ''}`]];
     let corpo = '';
     if (A.aba === 'alunas') {
       const q = A.busca.toLowerCase();
@@ -945,6 +968,12 @@
         ${lista.slice(0, 300).map(v => `<tr class="clicavel" data-ficha="${esc(v.email)}"><td>${dataBR(v.data)}</td><td><b>${esc(v.nome || '—')}</b><small>${esc(v.email)}</small></td><td>${esc(v.produto_nome)}</td><td>${esc(v.plataforma)}</td><td><span class="status ${v.pago ? 'st-resolvido' : 'st-aberto'}">${esc(v.status)}</span></td><td>${v.valor != null ? brl(v.valor) : '—'}</td></tr>`).join('')}</table></div>`;
     } else if (A.aba === 'financeiro') {
       corpo = pgFinanceiro(pagas);
+    } else if (A.aba === 'erros') {
+      if (!A.erros) { A.erros = 'carregando'; sb.from('erros_site').select('*').order('resolvido').order('ultima_vez', { ascending: false }).limit(200).then(r => { A.erros = r.data || []; A.errosErro = r.error?.message; render(false); }); }
+      const abertos = Array.isArray(A.erros) ? A.erros.filter(x => !x.resolvido) : [];
+      corpo = A.erros === 'carregando' ? '<p class="sub-pag">Carregando…</p>' : A.errosErro ? `<div class="aviso-trava"><span>Ainda não dá pra ler os erros: ${esc(A.errosErro)}</span></div>` : `<p class="sub-pag">Quando algo dá errado na tela de alguém, aparece aqui (e chega aviso no seu celular). O mesmo erro só soma nas "vezes".</p>
+        ${abertos.length ? '' : '<div class="card" style="max-width:640px"><h3 style="color:#86efac">Nenhum erro aberto ✓</h3><p>Tudo funcionando pras alunas.</p></div>'}
+        ${A.erros.length ? `<div class="card adm-tabela" style="margin-top:12px"><table><tr><th>Último</th><th>Vezes</th><th>Onde</th><th>Erro</th><th>Quem</th><th></th></tr>${A.erros.map(x => `<tr style="${x.resolvido ? 'opacity:.45' : ''}"><td>${new Date(x.ultima_vez).toLocaleString('pt-BR')}</td><td><b>${x.vezes}</b></td><td>${esc(x.rota || '')}</td><td><b>${esc(x.mensagem)}</b><small>${esc(x.navegador || '')} · ${esc(x.versao || '')}</small></td><td><small>${esc(x.email || 'sem login')}</small></td><td>${x.resolvido ? 'resolvido' : `<button class="btn btn-fantasma btn-p" data-erro-ok="${x.id}">Resolvido</button>`}</td></tr>`).join('')}</table></div>` : ''}`;
     } else if (A.aba === 'registro') {
       if (!A.reg) { A.reg = 'carregando'; Promise.all([sb.from('registro_admin').select('*').order('quando', { ascending: false }).limit(150), sb.from('contas_excluidas').select('*').order('excluida_em', { ascending: false }).limit(50)]).then(([r, c]) => { A.reg = r.data || []; A.regErro = r.error?.message; A.excl = c.data || []; render(false); }); }
       const resumo = x => { const d = x.depois || x.antes || {}; return esc([d.email, d.produto_id, d.chave, d.id, d.ativo === false ? 'inativo' : d.ativo === true ? 'ativo' : ''].filter(Boolean).join(' · ')); };
@@ -1119,7 +1148,8 @@
     if ((el = q('[data-ponto]'))) { irSlide(+el.dataset.ponto); return; }
     if ((el = q('[data-sair]'))) { await sb.auth.signOut(); location.hash = ''; location.reload(); return; }
     if ((el = q('[data-aba-adm]'))) { A.aba = el.dataset.abaAdm; render(false); return; }
-    if ((el = q('[data-recarregar-adm]'))) { A.alunas = null; A.reg = null; render(false); return; }
+    if ((el = q('[data-recarregar-adm]'))) { A.alunas = null; A.reg = null; A.erros = null; render(false); return; }
+    if ((el = q('[data-erro-ok]'))) { const { error } = await sb.from('erros_site').update({ resolvido: true }).eq('id', el.dataset.erroOk); if (error) { toast('Erro: ' + error.message); return; } A.erros = null; render(false); return; }
     if ((el = q('[data-limpar-aparelhos]'))) { if (!confirm('Liberar os aparelhos desta aluna? Ela registra de novo quando entrar.')) return; const { error } = await sb.from('aparelhos').delete().eq('user_id', el.dataset.limparAparelhos); toast(error ? 'Erro: ' + error.message : 'Aparelhos liberados ✓'); fecharVeus(); return; }
     if ((el = q('[data-mfa-ligar]'))) { ligar2fa(); return; }
     if ((el = q('[data-mfa-confirmar]'))) { el.disabled = true; await confirmar2fa(el.dataset.mfaConfirmar); el.disabled = false; return; }
@@ -1209,7 +1239,7 @@
       Promise.all([carregarAvisos(), carregarLives()]).then(() => { const r = rotaAtual()[0]; if (r === 'home') render(false); else pintarSino(); }).catch(() => {});
       if (!ler('central-tour-' + S.user.id)) setTimeout(() => comeceAqui(0), 700);
     }
-    catch (err) { if (err && err.limite) { S.pronto = false; telaLimite(); return; } document.getElementById('app').innerHTML = `<div class="pagina"><h1 class="titulo-pag">Ops</h1><p class="sub-pag">Não consegui carregar seus dados: ${esc(err.message || err)}</p><button class="btn btn-terra" data-recarregar-pag>Tentar de novo</button></div>`; }
+    catch (err) { if (err && err.limite) { S.pronto = false; telaLimite(); return; } reportarErro('Não carregou a Central: ' + (err.message || err), err.stack || ''); document.getElementById('app').innerHTML = `<div class="pagina"><h1 class="titulo-pag">Ops</h1><p class="sub-pag">Não consegui carregar seus dados: ${esc(err.message || err)}</p><button class="btn btn-terra" data-recarregar-pag>Tentar de novo</button></div>`; }
   }
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'PASSWORD_RECOVERY') { S.recuperando = true; modoEntrada = 'novaSenha'; S.pronto = false; telaLogin(); return; }
