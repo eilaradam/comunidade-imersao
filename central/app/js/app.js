@@ -370,6 +370,28 @@
     const prox = p => listaAulas(p).find(a => !S.prog[a.id]?.concluida);
     const botao = p => { const a = prox(p); return a ? `<a class="btn btn-terra" href="#/aula/${a.id}">${ic('play', 'fill="currentColor" stroke="none"')} ${feitasDe(p) ? 'Continuar' : 'Começar'}: ${esc(a.titulo)}</a>` : `<a class="btn btn-creme" href="#/produto/${p.id}">Ver o curso</a>`; };
     if (MEUS === 'D') return '';
+    const proxA = p => prox(p) || listaAulas(p)[0];
+    const anel = (v, t = 64) => `<svg class="mc-anel" width="${t}" height="${t}" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(127,127,127,.25)" stroke-width="3"/><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--terra)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${v} 100" transform="rotate(-90 18 18)"/><text x="18" y="21" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor">${v}%</text></svg>`;
+    const trilhaMods = p => `<div class="mc-trilha">${p.modulos.map((m, i) => `<a href="#/produto/${p.id}" title="Módulo ${i + 1} · ${esc(m.titulo)}"><i style="width:${pctMod(m)}%"></i></a>`).join('')}</div>`;
+    if (MEUS === 'E') return `<section class="pv-prat"><h2>Desbloqueados</h2>${meus.map(p => { const a = proxA(p); return `<div class="mc-e">
+      <a class="mc-e-img" href="#/produto/${p.id}"><img src="${esc(p.banner_url || p.capa_url)}" alt=""></a>
+      <div class="mc-info"><small>${esc(p.selo || 'Seu curso')}</small><h3>${esc(p.nome)}</h3><p>${p.modulos.length} módulos · ${totalAulas(p)} aulas · ${falta(p)}</p>
+        <div class="mc-pct"><strong>${pct(p)}%</strong><span class="pv-c-barra"><i style="width:${pct(p)}%"></i></span></div>
+        ${a ? `<a class="mc-prox" href="#/aula/${a.id}"><img src="${esc(a.mod.foto_url || p.capa_url)}" alt=""><span><small>${feitasDe(p) ? 'continuar' : 'começar'}</small><b>${esc(a.titulo)}</b></span><em>${ic('play', 'fill="currentColor" stroke="none"')}</em></a>` : ''}</div></div>`; }).join('')}</section>`;
+    if (MEUS === 'F') return `<section class="pv-prat"><h2>Desbloqueados</h2>${meus.map(p => `<div class="mc-f">
+      <a href="#/produto/${p.id}"><img src="${esc(p.capa_url)}" alt=""></a>
+      <div class="mc-info"><small>${esc(p.selo || 'Seu curso')}</small><h3>${esc(p.nome)}</h3><p>${totalAulas(p)} aulas · ${falta(p)}</p>
+        <div class="mc-mods">${p.modulos.map((m, i) => `<a href="#/produto/${p.id}">${pctMod(m) === 100 ? '✓ ' : ''}${i + 1}. ${esc(m.titulo)}</a>`).join('')}</div>${botao(p)}</div>
+      ${anel(pct(p), 110)}</div>`).join('')}</section>`;
+    if (MEUS === 'G') return `<section class="pv-prat"><h2>Desbloqueados</h2>${meus.map(p => { const a = proxA(p); return `<div class="mc-g">
+      <div class="mc-g-topo"><a href="#/produto/${p.id}"><img src="${esc(p.capa_url)}" alt=""></a>
+        <div class="mc-info"><small>${esc(p.selo || 'Seu curso')}</small><h3>${esc(p.nome)}</h3><p>${feitasDe(p)} de ${totalAulas(p)} aulas · ${falta(p)}</p>${trilhaMods(p)}
+          <div class="mc-g-leg">${p.modulos.map((m, i) => `<span>${i + 1}</span>`).join('')}</div></div>
+        ${a ? `<a class="mc-g-prox" href="#/aula/${a.id}"><span class="pv-yt-img"><img src="${esc(a.mod.foto_url || p.capa_url)}" alt=""><i>${dur(a.duracao_seg)}</i></span><small>próxima aula</small><b>${esc(a.titulo)}</b></a>` : ''}</div></div>`; }).join('')}</section>`;
+    if (MEUS === 'H') return `<section class="pv-prat"><h2>Desbloqueados</h2>${meus.map(p => { const a = proxA(p); return `<div class="mc-h">
+      <div class="mc-h-txt"><small>${esc(p.nome)}</small><h3>Você está em <em>${pct(p)}%</em> do curso</h3><p>${falta(p)} · ${feitasDe(p)} de ${totalAulas(p)} aulas</p>${botao(p)}</div>
+      <a class="mc-h-img" href="${a ? '#/aula/' + a.id : '#/produto/' + p.id}"><img src="${esc(p.banner_url || p.capa_url)}" alt=""><span>${ic('play', 'fill="currentColor" stroke="none"')}</span></a>
+      <div class="mc-h-mods">${p.modulos.map((m, i) => `<div><span>Módulo ${i + 1} · ${esc(m.titulo)}</span><span class="pv-c-barra"><i style="width:${pctMod(m)}%"></i></span><small>${pctMod(m)}%</small></div>`).join('')}</div></div>`; }).join('')}</section>`;
     if (MEUS === 'B') return `<section class="pv-prat"><h2>Desbloqueados</h2>${meus.map(p => `<div class="mc-largo">
       <a href="#/produto/${p.id}"><img src="${esc(p.capa_url)}" alt=""></a>
       <div class="mc-info"><small>${esc(p.selo || 'Seu curso')}</small><h3>${esc(p.nome)}</h3><p>${p.modulos.length} módulos · ${totalAulas(p)} aulas${totalAulas(p) ? ' · ' + falta(p) : ''}</p>
@@ -385,7 +407,7 @@
       <div class="mc-b-txt"><h3>${esc(p.nome)}</h3><p>${feitasDe(p)} de ${totalAulas(p)} aulas · ${pct(p)}%${totalAulas(p) ? ' · ' + falta(p) : ''}</p><span class="pv-c-barra"><i style="width:${pct(p)}%"></i></span>${botao(p)}</div></div>
       <div class="pv-fila mc-fila">${tiles(p).join('')}</div>`).join('')}</section>`;
   }
-  const seletorMeus = () => `<div class="mc-seletor">Meus cursos: ${['A', 'B', 'C', 'D'].map(k => `<a class="${MEUS === k ? 'on' : ''}" href="?meus=${k}${location.hash}">${k}</a>`).join('')}</div>`;
+  const seletorMeus = () => `<div class="mc-seletor">Meus cursos: ${['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(k => `<a class="${MEUS === k ? 'on' : ''}" href="?meus=${k}${location.hash}">${k}</a>`).join('')}</div>`;
   const rabisco = () => `<svg class="rabisco" viewBox="0 0 400 200" fill="none" stroke="#D87058" stroke-linecap="round"><path d="M20 150 L380 40" stroke-width="16"/><path d="M60 180 L390 85" stroke-width="5"/><path d="M200 20 q 40 30 90 -6" stroke-width="4"/></svg>`;
 
   function pgProduto(id) {
