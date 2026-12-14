@@ -513,11 +513,17 @@
     if (url) v.innerHTML = `<iframe src="${esc(url)}" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe>`;
     else { const p = v.querySelector('.lousa p'); if (p) p.textContent = 'O vídeo desta aula entra em breve.'; }
     const mats = Array.isArray(data?.materiais) ? data.materiais : [];
+    // PDFs guardados no cofre (bucket privado 'materiais'): link temporário de 1 hora, só pra quem tem acesso
+    const arqs = mats.filter(m => m.arquivo && !m.url);
+    if (arqs.length) {
+      const { data: assin } = await sb.storage.from('materiais').createSignedUrls(arqs.map(m => m.arquivo), 3600);
+      (assin || []).forEach((x, i) => { if (x.signedUrl) arqs[i].url = x.signedUrl; });
+    }
     const box = document.getElementById('materiais');
     const sobre = (data?.descricao || '').trim();
     if (box && (mats.length || data?.prompt || sobre)) {
       box.hidden = false;
-      box.innerHTML = `${sobre ? `<h3>Sobre esta aula</h3><div class="aula-sobre">${sobre.split('\n').map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${mats.length || data?.prompt ? '<h3>Materiais e links</h3>' : ''}${mats.map(m => `<div class="material">${/\.pdf($|\?)/i.test(m.url) ? '📄' : '🔗'} ${esc(m.nome || 'Material')}<a class="btn btn-fantasma btn-p" href="${esc(m.url)}" target="_blank" rel="noopener">Abrir</a></div>`).join('')}
+      box.innerHTML = `${sobre ? `<h3>Sobre esta aula</h3><div class="aula-sobre">${sobre.split('\n').map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${mats.length || data?.prompt ? '<h3>Materiais e links</h3>' : ''}${mats.filter(m => m.url).map(m => `<div class="material">${(m.arquivo || /\.pdf($|\?)/i.test(m.url)) ? '📄' : '🔗'} ${esc(m.nome || 'Material')}<a class="btn btn-fantasma btn-p" href="${esc(m.url)}" target="_blank" rel="noopener">Abrir</a></div>`).join('')}
         ${data?.prompt ? `<div class="material">✨ Prompt da aula<button class="btn btn-fantasma btn-p" data-copiar-prompt>Copiar</button></div>` : ''}`;
       box.dataset.prompt = data?.prompt || '';
     }
