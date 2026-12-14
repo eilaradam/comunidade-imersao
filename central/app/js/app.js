@@ -352,7 +352,7 @@
       <span class="pv-c-txt"><small>${cont ? 'Continuar assistindo' : 'Comece por aqui'}</small><b>${esc(alvo.titulo)}</b><em>${esc(alvo.prod.nome)}${trilha ? ` · módulo ${nMod} de ${alvo.prod.modulos.length}` : ''}</em>${trilha}</span>
       <span class="pv-c-pct"><strong>${pcAlvo}%</strong><span class="pv-c-barra"><i style="width:${pcAlvo}%"></i></span></span>
       <span class="pv-c-play">${ic('play', 'fill="currentColor" stroke="none"')}</span></a>` : '';
-    return `<div class="pagina pv">${S.admin ? seletorMeus() : ''}${topo}${contCard}
+    return `<div class="pagina pv">${S.admin || S.simula ? seletorMeus() : ''}${topo}${contCard}
       ${meus.filter(p => totalAulas(p) && pct(p) === 100).map(p => `<div class="pv-cert"><span>🎓</span><div><b>Você terminou ${esc(p.nome)}!</b><small>Seu certificado está pronto, com o seu nome.</small></div><button class="btn btn-terra btn-p" data-certificado="${p.id}">Pegar meu certificado</button></div>`).join('')}
       ${meusBloco(meus)}
       ${gratis ? prat('Aulas gratuitas', listaAulas(gratis).map(aulaYt).concat([ytBreve(), ytBreve(), ytBreve()])) : ''}
@@ -1201,7 +1201,7 @@
     if ((el = q('[data-certificado]'))) { abrirCertificado(el.dataset.certificado); return; }
     if ((el = q('[data-cert-emitir]'))) {
       const nome = document.getElementById('certNome').value.trim(); if (nome.length < 2) { toast('Escreva seu nome completo'); return; }
-      if (S.simula) { toast('Na visão de aluna isso não salva nada 😉'); return; }
+      if (S.simula) { mostrarCertificado({ nome, codigo: 'EXEMPLO000', emitido_em: new Date().toISOString() }, produto(el.dataset.certEmitir)); toast('Prévia: na visão de aluna o certificado não é salvo 😉'); return; }
       const { data, error } = await sb.from('certificados').insert({ produto_id: el.dataset.certEmitir, nome }).select().single();
       if (error) { toast(/row-level|policy/i.test(error.message) ? 'Falta concluir alguma aula deste curso.' : 'Erro: ' + error.message); return; }
       mostrarCertificado(data, produto(el.dataset.certEmitir)); return;
