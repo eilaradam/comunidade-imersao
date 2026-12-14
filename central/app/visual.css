@@ -59,7 +59,7 @@ body.claro .ver-tudo { color: var(--texto2); font-weight: 600; }
 /* ── cursos: bloco branco, preço no cabeçalho, fotos pequenas ─── */
 body.claro .secao { margin-top: 28px; }
 body.claro .secao-cab h2 { font-size: 20px; font-weight: 700; }
-body.claro .secao.curso, body.claro .secao.sem-mod { background: var(--sup); border: 1px solid var(--linha); border-radius: 24px; padding: 22px 22px 8px; }
+body.claro .secao.curso { background: var(--sup); border: 1px solid var(--linha); border-radius: 24px; padding: 22px 22px 8px; }
 body.claro .secao.bloqueada .trilho, body.claro .secao.breve .trilho { filter: none; }
 body.claro .secao.bloqueada .secao-cab h2 { color: var(--grafite); }
 .cab-venda { display: flex; align-items: center; gap: 12px; flex: none; }
@@ -86,10 +86,7 @@ body.claro .land .th img { filter: none; }
 body.claro .land .th .tag { background: #FFF6CA; color: #7A5A12; }
 
 /* ── Com a Lara e contratos: cartões pequenos lado a lado ─────── */
-body.claro .ex-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 12px; align-items: start; }
-body.claro .ex-linha summary { gap: 12px; padding: 10px 14px 10px 10px; }
-body.claro .ex-linha summary .ex-seta { display: none; }
-body.claro .ex-tit b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.claro .ex-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; align-items: start; }
 body.claro .ex-linha { border-radius: 24px; border: 1px solid var(--linha); box-shadow: none; }
 body.claro .ex-linha[open] { border-color: var(--amarelo-forte); grid-column: 1 / -1; }
 body.claro .ex-linha summary img { width: 48px; height: 48px; border-radius: 14px; }
@@ -115,8 +112,7 @@ body.claro .modal .valor b { color: var(--grafite); }
   body.claro .banner { height: 340px; }
   body.claro .banner::before { width: 220px; height: 220px; right: -20px; top: 20px; }
   body.claro .banner h1 { font-size: 30px; }
-  body.claro .secao.curso, body.claro .secao.sem-mod { padding: 18px 16px 6px; }
+  body.claro .secao.curso { padding: 18px 16px 6px; }
   body.claro .secao.curso .secao-cab { flex-wrap: wrap; }
   body.claro .mod { width: 116px; }
 }
-body.claro .secao.sem-mod { padding-bottom: 22px; }

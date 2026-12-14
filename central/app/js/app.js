@@ -285,7 +285,7 @@
     const chip = tem ? `<span class="chip chip-ok">${pct(p) === 100 ? 'Concluído' : pct(p) + '%'}</span>` : breve ? '<span class="chip chip-breve">Em breve</span>' : p.selo ? `<span class="chip chip-selo">${esc(p.selo)}</span>` : '';
     const direita = tem ? `<a class="ver-tudo" href="#/produto/${p.id}">Ver aulas ${ic('proxima', 'width="14"')}</a>`
       : breve ? '' : `<div class="cab-venda">${oferta(p).aluna ? `<s>${brl(p.preco)}</s>` : ''}<b>${brl(oferta(p).preco)}</b><button class="btn btn-amarelo btn-p" data-desbloquear="${p.id}">${cadeadoMini} Desbloquear</button></div>`;
-    if (!p.modulos.length) return `<section class="secao sem-mod"><div class="secao-cab"><div><h2>${esc(p.nome)} ${tem ? '<span class="chip chip-ok">Liberado</span>' : chip}</h2><div class="meta">aulas em gravação</div></div>${tem ? '' : direita}</div></section>`;
+    if (!p.modulos.length) return `<section class="secao breve"><div class="secao-cab"><div><h2>${esc(p.nome)} ${tem ? '<span class="chip chip-ok">Liberado</span>' : chip}</h2><div class="meta">${esc(p.sub || p.descricao || '')} · aulas em gravação</div></div>${tem ? '' : direita}</div></section>`;
     return `<section class="secao curso ${tem ? '' : breve ? 'breve' : 'bloqueada'}" id="sec-${p.id}">
       <div class="secao-cab"><div><h2>${esc(p.nome)} ${chip}</h2><div class="meta">${meta}</div></div>${direita}</div>
       <div class="area"><div class="trilho">${p.modulos.map((m, i) => cardModulo(p, m, i, !tem)).join('')}</div>
