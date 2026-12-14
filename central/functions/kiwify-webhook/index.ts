@@ -16,7 +16,21 @@ async function assinaturaConfere(corpo: string, assinatura: string | null, token
   const chave = await crypto.subtle.importKey('raw', new TextEncoder().encode(token), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
   const bytes = await crypto.subtle.sign('HMAC', chave, new TextEncoder().encode(corpo));
   const esperado = Array.from(new Uint8Array(bytes)).map((b) => b.toString(16).padStart(2, '0')).join('');
-  return esperado === assinatura.toLowerCase().trim();
+  const recebido = assinatura.toLowerCase().trim();
+  if (recebido.length !== esperado.length) return false;
+  let dif = 0; // comparação em tempo constante
+  for (let i = 0; i < esperado.length; i++) dif |= esperado.charCodeAt(i) ^ recebido.charCodeAt(i);
+  return dif === 0;
+}
+
+// LGPD: guardamos só o necessário. CPF, telefone, IP e endereço nunca entram no banco.
+const SENSIVEIS = ['mobile', 'CPF', 'cpf', 'cnpj', 'CNPJ', 'ip', 'street', 'number', 'complement', 'neighborhood', 'city', 'state', 'zipcode', 'phone', 'document'];
+function semDadosPessoais(p: Record<string, any>) {
+  const copia = structuredClone(p);
+  for (const k of ['Customer', 'customer', 'buyer']) {
+    if (copia[k] && typeof copia[k] === 'object') for (const s of SENSIVEIS) delete copia[k][s];
+  }
+  return copia;
 }
 
 // A Kiwify já mudou nome de campo antes: procuramos em vários lugares.
@@ -76,7 +90,7 @@ Deno.serve(async (req) => {
   try { dados = JSON.parse(corpo); } catch { return new Response('json invalido', { status: 400 }); }
 
   const { email, nome, evento, status, produtoKiw, produtoNome } = garimpar(dados);
-  const registrar = (resultado: string) => db.from('kiwify_eventos').insert({ evento: evento || status, email, produto_kiw: produtoKiw, produto_nome: produtoNome, nome, resultado, payload: dados });
+  const registrar = (resultado: string) => db.from('kiwify_eventos').insert({ evento: evento || status, email, produto_kiw: produtoKiw, produto_nome: produtoNome, nome, resultado, payload: semDadosPessoais(dados) });
 
   // Reembolso/estorno vence: se o aviso disser as duas coisas, tira o acesso.
   const removeu = REMOVE.has(evento) || REMOVE.has(status);

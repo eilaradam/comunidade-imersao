@@ -50,8 +50,13 @@
   }
 
   /* ── CONEXÃO ──────────────────────────────────────────────────── */
+  // Cada navegador ganha um código de aparelho. Ele vai em todo pedido ao banco (x-aparelho)
+  // e o banco só abre conteúdo pago pra aparelho registrado na conta (limite de 3 por aluna).
+  const APARELHO = (() => { try { let id = localStorage.getItem('central-aparelho'); if (!id || id.length < 8) { id = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('central-aparelho', id); } return id; } catch (_) { return 'temp-' + Date.now().toString(36); } })();
+  const nomeAparelho = () => { const u = navigator.userAgent; const so = /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : 'Outro'; const nav = /Edg\//.test(u) ? 'Edge' : /Chrome\//.test(u) ? 'Chrome' : /Firefox\//.test(u) ? 'Firefox' : /Safari\//.test(u) ? 'Safari' : 'navegador'; return so + ' · ' + nav; };
   const sb = window.__CENTRAL_MOCK__ || window.supabase.createClient(window.CENTRAL.url, window.CENTRAL.anon, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    global: { headers: { 'x-aparelho': APARELHO } },
   });
 
   /* ── ESTADO ───────────────────────────────────────────────────── */
@@ -101,6 +106,11 @@
 
   async function carregar() {
     const uid = S.user.id, email = (S.user.email || '').toLowerCase();
+    if (!window.__CENTRAL_MOCK__) {
+      const ap = await sb.rpc('registrar_aparelho', { p_id: APARELHO, p_nome: nomeAparelho() });
+      if (ap.data === 'limite') throw Object.assign(new Error('limite de aparelhos'), { limite: true });
+      try { const { data: fs } = await sb.auth.mfa.listFactors(); S.mfa = (fs?.totp || []).filter(f => f.status === 'verified'); } catch (_) { S.mfa = []; }
+    }
     const [prods, adm, ac, pr, an, fv] = await Promise.all([
       sb.from('produtos').select('*, modulos(*, aulas(*))').order('ordem'),
       sb.from('central_admins').select('email').limit(1),
@@ -149,6 +159,7 @@
         <label class="campo"><span>Seu e-mail</span><input id="cEmail" type="email" required autocomplete="email" placeholder="o mesmo da sua compra, se já comprou"></label>
         <label class="campo"><span>Seu @ do Instagram</span><input id="cIg" autocomplete="off" placeholder="@seuperfil"></label>
         <label class="campo"><span>Crie uma senha</span><input id="cSenha" type="password" required minlength="8" autocomplete="new-password" placeholder="mínimo 8 caracteres"></label>
+        <label class="aceite"><input id="cAceite" type="checkbox" required> <span>Li e aceito os <a href="#/termos" target="_blank" rel="noopener">Termos de uso</a> e a <a href="#/privacidade" target="_blank" rel="noopener">Política de privacidade</a>.</span></label>
         <button class="btn btn-terra cad-bt" type="submit">Criar minha conta grátis</button>`,
       entrar: `<label class="campo"><span>Seu e-mail</span><input id="cEmail" type="email" required autocomplete="email"></label>
         <label class="campo"><span>Sua senha</span><input id="cSenha" type="password" required autocomplete="current-password"></label>
@@ -168,6 +179,7 @@
         <form id="formEntrada" ${tipo === 'ok' ? 'hidden' : ''}>${campos[modoEntrada]}</form>
         <div class="cad-nota msg-${tipo}" id="msgLogin">${msg}</div>
         ${tipo === 'ok' ? `<button type="button" class="btn btn-fantasma cad-bt" data-modo="entrar">${modoEntrada === 'criar' ? 'Já confirmei, quero entrar' : 'Voltar pra entrar'}</button>` : ''}
+        <p class="cad-legal"><a href="#/termos" target="_blank" rel="noopener">Termos de uso</a> · <a href="#/privacidade" target="_blank" rel="noopener">Privacidade</a></p>
         ${modoEntrada === 'criar' ? '<div class="cad-ganha"><span>✓ Aulas gratuitas</span><span>✓ Seus módulos liberados</span><span>✓ Progresso salvo</span></div>' : ''}
       </div></div>`;
     document.getElementById('formEntrada').addEventListener('submit', enviarEntrada);
@@ -180,7 +192,7 @@
     let r;
     try {
       if (modoEntrada === 'criar') {
-        r = await sb.auth.signUp({ email: v('cEmail').toLowerCase(), password: v('cSenha'), options: { emailRedirectTo: volta, data: { nome: v('cNome'), instagram: v('cIg').replace(/^@/, '') } } });
+        r = await sb.auth.signUp({ email: v('cEmail').toLowerCase(), password: v('cSenha'), options: { emailRedirectTo: volta, data: { nome: v('cNome'), instagram: v('cIg').replace(/^@/, ''), aceite_termos: new Date().toISOString() } } });
         if (!r.error && r.data?.user && !r.data.session) {
           if ((r.data.user.identities || []).length === 0) { modoEntrada = 'entrar'; telaLogin('Já existe uma conta com esse e-mail. Entre com a sua senha, ou clique em "Esqueci minha senha".', 'aviso'); return; }
           telaLogin(`<b>Conta criada!</b> Falta só 1 passo: abra o e-mail que mandamos pra <b>${esc(v('cEmail'))}</b> e clique em <b>Confirmar</b>. Depois disso você entra direto. Olhe também o spam.`, 'ok'); return;
@@ -220,10 +232,10 @@
         <div class="grupo">Em breve</div>
         ${item('breve/vagas', 'vagas', 'Oportunidades', breve)}
         <div class="grupo">Ajuda</div>
-        <a href="javascript:void 0" data-tour="0">${ic('gratis')}<span>Comece por aqui</span></a>
+        <a role="button" tabindex="0" style="cursor:pointer" data-tour="0">${ic('gratis')}<span>Comece por aqui</span></a>
         ${item('suporte', 'suporte', 'Suporte')}
         ${S.admin ? item('admin', 'admin', 'Admin') : ''}
-        ${S.admin ? `<a href="javascript:void 0" data-sim-abrir>${ic('teatro')}<span>Ver como aluna</span></a>` : ''}
+        ${S.admin ? `<a role="button" tabindex="0" style="cursor:pointer" data-sim-abrir>${ic('teatro')}<span>Ver como aluna</span></a>` : ''}
       </nav>
       <button class="tema-bt" data-tema>${document.body.classList.contains('claro') ? '🌙 Mudar pro escuro' : '☀️ Mudar pro claro'}</button>
       <a href="#/perfil" class="eu"><div class="av-letra">${esc(nomeAluna().slice(0, 1))}</div><div><b>${esc(nomeAluna())}</b><small>${esc(S.user.email)}</small></div></a>`;
@@ -419,7 +431,125 @@
       <div class="card" style="margin-top:20px;max-width:640px"><h3>${esc(nomeAluna())}</h3><p>${esc(S.user.email)}</p>
         <p style="margin-top:12px">Módulos liberados: <b style="color:#fff">${meus.length ? meus.map(p => esc(p.nome)).join(', ') : 'nenhum ainda'}</b></p>
         <p>Aulas concluídas: <b style="color:#fff">${Object.values(S.prog).filter(x => x.concluida).length}</b></p>
-        <button class="btn btn-fantasma btn-p" style="margin-top:16px" data-sair>${ic('sair')} Sair da conta</button></div></div>`;
+        <button class="btn btn-fantasma btn-p" style="margin-top:16px" data-sair>${ic('sair')} Sair da conta</button></div>
+      ${blocoSeguranca()}</div>`;
+  }
+
+  /* ── SEGURANÇA DA CONTA: 2FA, aparelhos, excluir conta ─────────── */
+  function blocoSeguranca() {
+    if (S.simula) return '';
+    if (X.aparelhos === undefined) { X.aparelhos = null; sb.from('aparelhos').select('*').eq('user_id', S.user.id).order('ultimo_uso', { ascending: false }).then(r => { X.aparelhos = r.data || []; if (rotaAtual()[0] === 'perfil') render(false); }); }
+    const tem2fa = (S.mfa || []).length > 0;
+    return `<div class="card" style="margin-top:16px;max-width:640px"><h3>🔐 Código do celular (2FA)</h3>
+        <p>${tem2fa ? '<b style="color:#86efac">Ligado.</b> Pra entrar, além da senha, você digita o código do app autenticador.' : 'Deixa sua conta muito mais segura: além da senha, pede um código do app autenticador (Google Authenticator, Authy ou o app Senhas do iPhone).'}${S.admin && !tem2fa ? ' <b style="color:#fbbf24">Admin: ligue isto.</b>' : ''}</p>
+        ${tem2fa ? '<button class="btn btn-fantasma btn-p" style="margin-top:12px" data-mfa-desligar>Desligar o código</button>' : '<button class="btn btn-terra btn-p" style="margin-top:12px" data-mfa-ligar>Ligar o código do celular</button>'}</div>
+      <div class="card" style="margin-top:16px;max-width:640px"><h3>📱 Meus aparelhos</h3>
+        <p>A Central abre em até 3 aparelhos por conta. Aparelho que fica 30 dias sem usar sai sozinho. Trocou de celular? Fala com o suporte.</p>
+        ${X.aparelhos === null ? '<p>Carregando…</p>' : (X.aparelhos || []).map(a => `<div class="material">${a.aparelho_id === APARELHO ? '🟢' : '⚪'} ${esc(a.nome || 'Aparelho')} <small style="color:var(--texto2);margin-left:6px">${a.aparelho_id === APARELHO ? 'este aparelho · ' : ''}último uso ${dataBR(a.ultimo_uso)}</small></div>`).join('') || '<p>Nenhum aparelho registrado ainda.</p>'}</div>
+      <div class="card" style="margin-top:16px;max-width:640px"><h3>Seus dados</h3>
+        <p>Leia os <a href="#/termos" style="color:var(--terra)">Termos de uso</a> e a <a href="#/privacidade" style="color:var(--terra)">Política de privacidade</a>. Você pode excluir sua conta quando quiser: apagamos perfil, progresso, anotações, favoritas e mensagens da comunidade. Os registros de compra ficam guardados porque a lei fiscal exige.</p>
+        <button class="btn btn-fantasma btn-p" style="margin-top:12px;color:#fca5a5" data-excluir-conta>Excluir minha conta</button></div>`;
+  }
+  async function ligar2fa() {
+    try {
+      const { data: todos } = await sb.auth.mfa.listFactors();
+      for (const f of (todos?.all || []).filter(f => f.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id });
+      const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Celular ' + new Date().toLocaleDateString('pt-BR') + ' ' + Math.random().toString(36).slice(2, 6) });
+      if (error) { toast('Não deu: ' + error.message); return; }
+      veu(`<h2 class="poppins" style="font-size:22px;color:var(--creme-titulo)">Ligar o código do celular</h2>
+        <p><b>1.</b> Abra o app autenticador no celular (Google Authenticator, Authy ou Senhas do iPhone) e escaneie:</p>
+        <div style="background:#fff;border-radius:12px;padding:12px;width:fit-content;margin:12px 0"><img src="${esc(data.totp.qr_code)}" alt="QR code" width="180" height="180"></div>
+        <p style="font-size:13px;color:var(--texto2)">Não consegue escanear? Digite esta chave no app: <code style="user-select:all">${esc(data.totp.secret)}</code></p>
+        <p style="margin-top:12px"><b>2.</b> Digite o código de 6 números que aparece no app:</p>
+        <label class="campo"><input id="cod2fa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></label>
+        <button class="btn btn-terra btn-p" style="margin-top:12px" data-mfa-confirmar="${esc(data.id)}">Confirmar e ligar</button>`);
+      setTimeout(() => document.getElementById('cod2fa')?.focus(), 50);
+    } catch (err) { toast('Não deu: ' + (err.message || err)); }
+  }
+  async function confirmar2fa(factorId) {
+    const code = (document.getElementById('cod2fa')?.value || '').replace(/\D/g, '');
+    if (code.length !== 6) { toast('Digite os 6 números'); return; }
+    const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code });
+    if (error) { toast('Código não confere. Veja o código novo no app e tente de novo.'); return; }
+    const { data: fs } = await sb.auth.mfa.listFactors(); S.mfa = (fs?.totp || []).filter(f => f.status === 'verified');
+    fecharVeus(); toast('Código do celular ligado 🔐'); render(false);
+  }
+  async function desligar2fa() {
+    if (!confirm('Desligar o código do celular? Sua conta fica protegida só pela senha.')) return;
+    for (const f of (S.mfa || [])) { const { error } = await sb.auth.mfa.unenroll({ factorId: f.id }); if (error) { toast('Não deu: ' + error.message); return; } }
+    S.mfa = []; toast('Código desligado'); render(false);
+  }
+  function excluirConta() {
+    veu(`<h2 class="poppins" style="font-size:22px;color:var(--creme-titulo)">Excluir minha conta</h2>
+      <p>Isso apaga de vez seu perfil, progresso, anotações, favoritas, certificados e mensagens da comunidade. <b>Não dá pra desfazer.</b></p>
+      <p>Seus módulos comprados continuam ligados ao seu e-mail: se criar uma conta nova com ele, eles voltam.</p>
+      <label class="campo" style="margin-top:12px"><span>Pra confirmar, escreva EXCLUIR</span><input id="txtExcluir" autocomplete="off"></label>
+      <button class="btn btn-terra btn-p" style="margin-top:12px" data-excluir-confirmar>Excluir de vez</button>`);
+  }
+  async function confirmarExclusao() {
+    if ((document.getElementById('txtExcluir')?.value || '').trim().toUpperCase() !== 'EXCLUIR') { toast('Escreva EXCLUIR pra confirmar'); return; }
+    const { data, error } = await sb.rpc('excluir_minha_conta');
+    if (error || data !== 'ok') { toast(data === 'admin' ? 'Conta de admin não pode ser excluída por aqui.' : 'Não consegui excluir agora. Fala com o suporte.'); return; }
+    await sb.auth.signOut(); location.hash = ''; location.reload();
+  }
+
+  /* ── TELAS DE PROTEÇÃO: código do celular e limite de aparelhos ── */
+  function telaCodigo(msg = '') {
+    document.body.classList.add('tela-cheia'); document.getElementById('menu').innerHTML = '';
+    document.getElementById('app').innerHTML = `<div class="cadastro"><div class="cad-foto"><img src="img/lara-banner.png" alt="Lara Dam">${estrela()}${faixas(2)}</div>
+      <div class="cad-form"><span class="chip chip-terra">Central da Lara</span><h1>Digite o código do celular.</h1>
+        <p>Abra o app autenticador e digite o código de 6 números da Central.</p>
+        <form id="formCodigo"><label class="campo"><input id="cod2faLogin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required></label>
+          <button class="btn btn-terra cad-bt" type="submit">Entrar</button></form>
+        <div class="cad-nota msg-erro">${esc(msg)}</div>
+        <button type="button" class="link-esqueci" data-sair>Sair e entrar com outra conta</button></div></div>`;
+    setTimeout(() => document.getElementById('cod2faLogin')?.focus(), 50);
+    document.getElementById('formCodigo').addEventListener('submit', async e => {
+      e.preventDefault();
+      const code = document.getElementById('cod2faLogin').value.replace(/\D/g, '');
+      const { data: fs } = await sb.auth.mfa.listFactors(); const f = (fs?.totp || []).find(x => x.status === 'verified');
+      if (!f) { telaCodigo('Não achei o código ligado nesta conta.'); return; }
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: f.id, code });
+      if (error) { telaCodigo('Código não confere. Espere o próximo código e tente de novo.'); return; }
+      const { data } = await sb.auth.getSession(); S.pronto = false; S.user = null; iniciar(data.session);
+    });
+  }
+  function telaLimite() {
+    document.body.classList.add('tela-cheia'); document.getElementById('menu').innerHTML = '';
+    document.getElementById('app').innerHTML = `<div class="cadastro"><div class="cad-foto"><img src="img/lara-banner.png" alt="Lara Dam">${estrela()}${faixas(2)}</div>
+      <div class="cad-form"><span class="chip chip-terra">Central da Lara</span><h1>Sua conta já está em 3 aparelhos.</h1>
+        <p>Pra proteger o seu acesso, a Central abre em até 3 aparelhos por conta. Aparelho que fica 30 dias sem usar sai sozinho.</p>
+        <p>Trocou de celular ou de computador? Chama o suporte que a gente libera rapidinho.</p>
+        <a class="btn btn-terra cad-bt" href="https://instagram.com/eilaradam" target="_blank" rel="noopener">Chamar o suporte</a>
+        <button type="button" class="link-esqueci" data-sair>Sair</button></div></div>`;
+  }
+
+  /* ── TERMOS E PRIVACIDADE (abrem sem login) ───────────────────── */
+  const CONTATO = 'contato@ugcmanager.com.br';
+  const pgTermos = () => `<div class="pagina legal"><h1 class="titulo-pag">Termos de uso</h1><p class="sub-pag">Atualizado em 13/12/2026</p>
+    <div class="card" style="margin-top:20px;max-width:760px">
+    <h3>1. O que é a Central</h3><p>A Central da Lara é a área das alunas dos cursos da Lara Dam: aulas, prompts, materiais, lives e comunidade. Criar conta é grátis. Os módulos pagos são comprados pela Kiwify e liberados no e-mail da compra.</p>
+    <h3>2. Sua conta é só sua</h3><p>O acesso é pessoal e intransferível. Não compartilhe sua senha. A conta abre em até 3 aparelhos. Se percebermos uso compartilhado, o acesso pode ser suspenso.</p>
+    <h3>3. O conteúdo é protegido</h3><p>Aulas, prompts, modelos de portfólio e materiais são protegidos por direito autoral. Você pode usar tudo no seu próprio trabalho. Não pode copiar, revender, repassar, publicar ou gravar a tela pra distribuir. Isso vale também pra prompts e sites de modelo.</p>
+    <h3>4. Comunidade</h3><p>Respeito sempre. Não é permitido spam, golpe, venda de produtos alheios, discurso de ódio nem expor outras pessoas. Mensagens podem ser apagadas e contas silenciadas.</p>
+    <h3>5. Compras e reembolso</h3><p>Pagamento, nota e reembolso são feitos pela Kiwify, dentro do prazo de 7 dias garantido pelo Código de Defesa do Consumidor. No reembolso, o acesso ao módulo é retirado.</p>
+    <h3>6. Resultados</h3><p>Os cursos ensinam o método da Lara. Resultados dependem da aplicação de cada aluna e não são garantidos.</p>
+    <h3>7. Mudanças</h3><p>Podemos atualizar a Central e estes termos. Mudanças importantes são avisadas no sininho da Central.</p>
+    <h3>8. Contato</h3><p>${CONTATO}</p></div></div>`;
+  const pgPrivacidade = () => `<div class="pagina legal"><h1 class="titulo-pag">Política de privacidade</h1><p class="sub-pag">Atualizada em 13/12/2026 · segue a LGPD (Lei 13.709/2018)</p>
+    <div class="card" style="margin-top:20px;max-width:760px">
+    <h3>Quais dados guardamos</h3><p>Nome, e-mail, @ do Instagram, senha (guardada embaralhada, ninguém consegue ler), módulos comprados, progresso nas aulas, anotações, favoritas, certificados, mensagens na comunidade e os aparelhos onde a conta foi aberta (tipo de aparelho e navegador).</p>
+    <h3>O que NÃO guardamos</h3><p>CPF, telefone, endereço e dados de cartão. O pagamento acontece na Kiwify, que tem a própria política.</p>
+    <h3>Pra que usamos</h3><p>Pra liberar seus módulos, salvar seu progresso, emitir certificado, proteger sua conta e mandar e-mails da Central (acesso, senha e avisos dos cursos).</p>
+    <h3>Com quem compartilhamos</h3><p>Só com os serviços que fazem a Central funcionar: Supabase (banco de dados), Kiwify (pagamentos), Resend (envio de e-mail) e a plataforma de vídeo. Nunca vendemos seus dados.</p>
+    <h3>Seus direitos</h3><p>Você pode ver, corrigir e excluir seus dados. Pra excluir, vá em Meu perfil e clique em Excluir minha conta. Os registros de compra ficam guardados pelo prazo que a lei fiscal exige.</p>
+    <h3>Segurança</h3><p>Banco com regras de acesso por pessoa, senha mínima de 8 caracteres, código do celular opcional (2FA) e limite de aparelhos por conta.</p>
+    <h3>Contato</h3><p>Dúvidas sobre seus dados: ${CONTATO}</p></div></div>`;
+  function telaLegal() {
+    document.body.classList.add('tela-cheia'); document.getElementById('menu').innerHTML = '';
+    const r = rotaAtual()[0];
+    document.getElementById('app').innerHTML = (r === 'termos' ? pgTermos() : pgPrivacidade()) + '<div class="pagina"><a class="btn btn-terra" href="#/">Voltar</a></div>';
+    scrollTo(0, 0);
   }
   const pgSuporte = () => `<div class="pagina"><h1 class="titulo-pag">Suporte</h1><p class="sub-pag">Comprou e não apareceu? Comprou com outro e-mail? Fala com a gente.</p>
     <div class="card" style="margin-top:20px;max-width:640px"><h3>Fale com o suporte</h3><p>Mande o e-mail da compra e o print do comprovante. A gente libera o mais rápido possível.</p>
@@ -799,7 +929,7 @@
     const mais2 = comAcesso.filter(a => a.produtos_ativos >= 2).length;
     const media = comAcesso.length ? (comAcesso.reduce((t, a) => t + a.produtos_ativos, 0) / comAcesso.length) : 0;
     const semLigacao = {}; pagas.filter(v => !v.produto_id).forEach(v => { semLigacao[v.produto_nome] = (semLigacao[v.produto_nome] || 0) + 1; });
-    const abas = [['alunas', `Alunas e cadastros (${A.alunas.length})`], ['vendas', `Vendas (${A.vendas.length})`], ['financeiro', '💰 Financeiro'], ['liberar', 'Liberar acesso']];
+    const abas = [['alunas', `Alunas e cadastros (${A.alunas.length})`], ['vendas', `Vendas (${A.vendas.length})`], ['financeiro', '💰 Financeiro'], ['liberar', 'Liberar acesso'], ['registro', '🔐 Registro']];
     let corpo = '';
     if (A.aba === 'alunas') {
       const q = A.busca.toLowerCase();
@@ -815,6 +945,12 @@
         ${lista.slice(0, 300).map(v => `<tr class="clicavel" data-ficha="${esc(v.email)}"><td>${dataBR(v.data)}</td><td><b>${esc(v.nome || '—')}</b><small>${esc(v.email)}</small></td><td>${esc(v.produto_nome)}</td><td>${esc(v.plataforma)}</td><td><span class="status ${v.pago ? 'st-resolvido' : 'st-aberto'}">${esc(v.status)}</span></td><td>${v.valor != null ? brl(v.valor) : '—'}</td></tr>`).join('')}</table></div>`;
     } else if (A.aba === 'financeiro') {
       corpo = pgFinanceiro(pagas);
+    } else if (A.aba === 'registro') {
+      if (!A.reg) { A.reg = 'carregando'; Promise.all([sb.from('registro_admin').select('*').order('quando', { ascending: false }).limit(150), sb.from('contas_excluidas').select('*').order('excluida_em', { ascending: false }).limit(50)]).then(([r, c]) => { A.reg = r.data || []; A.regErro = r.error?.message; A.excl = c.data || []; render(false); }); }
+      const resumo = x => { const d = x.depois || x.antes || {}; return esc([d.email, d.produto_id, d.chave, d.id, d.ativo === false ? 'inativo' : d.ativo === true ? 'ativo' : ''].filter(Boolean).join(' · ')); };
+      corpo = A.reg === 'carregando' ? '<p class="sub-pag">Carregando…</p>' : A.regErro ? `<div class="aviso-trava"><span>O registro ainda não existe no banco (falta o SQL 021).</span></div>` : `<p class="sub-pag">Tudo que mexe em acessos, admins, configurações e produtos fica gravado aqui, com quem fez e quando.</p>
+        <div class="card adm-tabela"><table><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Detalhe</th></tr>${(A.reg || []).map(x => `<tr><td>${new Date(x.quando).toLocaleString('pt-BR')}</td><td>${esc(x.quem)}</td><td>${esc(x.acao)} em ${esc(x.tabela)}</td><td><small>${resumo(x)}</small></td></tr>`).join('') || '<tr><td colspan="4">Nada registrado ainda.</td></tr>'}</table></div>
+        <h3 style="margin-top:20px">Contas excluídas pelas alunas (${(A.excl || []).length})</h3>${(A.excl || []).map(x => `<p>• ${esc(x.email)} · ${dataBR(x.excluida_em)}</p>`).join('') || '<p class="sub-pag">Nenhuma.</p>'}`;
     } else {
       corpo = `<div class="card" style="max-width:640px"><h3>Liberar um módulo na mão</h3><p>Pra quem comprou com outro e-mail, ganhou de presente ou é de uma turma antiga.</p>
         <label class="campo"><span>E-mail da aluna (o mesmo que ela usa pra entrar)</span><input id="libEmail" type="email" placeholder="email@da.aluna"></label>
@@ -865,10 +1001,17 @@
       <h2 class="poppins" style="font-size:22px;color:var(--creme-titulo)">${esc(al.nome || email)}</h2><p style="color:var(--texto2)">${esc(email)}${al.instagram ? ' · @' + esc(String(al.instagram).replace('@', '')) : ''}</p>
       <h4>Módulos</h4>${ac.length ? ac.map(x => `<div class="material">${x.ativo ? '✅' : '⛔'} ${esc(produto(x.produto_id)?.nome || x.produto_id)} <small style="color:var(--texto2);margin-left:6px">${esc(x.origem)}</small>
         ${x.ativo ? `<button class="btn btn-fantasma btn-p" data-tirar="${esc(email)}|${esc(x.produto_id)}">Tirar acesso</button>` : `<button class="btn btn-fantasma btn-p" data-reativar="${esc(email)}|${esc(x.produto_id)}">Reativar</button>`}</div>`).join('') : '<p>Nenhum módulo.</p>'}
+      <h4>Aparelhos</h4><div id="fichaAparelhos"><p>Carregando…</p></div>
       <h4>Compras (${ve.length})</h4>${ve.map(x => `<div class="material">${dataBR(x.data)} · ${esc(x.produto_nome)} <small style="color:var(--texto2);margin-left:6px">${esc(x.plataforma)} · ${esc(x.status)}</small><b style="margin-left:auto">${x.valor != null ? brl(x.valor) : ''}</b></div>`).join('') || '<p>Nenhuma compra registrada.</p>'}
     </div></div>`;
     document.body.appendChild(v);
     v.addEventListener('click', e => { if (e.target === v || e.target.closest('[data-fechar]')) v.remove(); });
+    const { data: pf } = await sb.from('perfis').select('user_id').eq('email', email).maybeSingle();
+    const caixa = v.querySelector('#fichaAparelhos'); if (!caixa) return;
+    if (!pf) { caixa.innerHTML = '<p>Ainda não criou conta.</p>'; return; }
+    const { data: aps } = await sb.from('aparelhos').select('*').eq('user_id', pf.user_id).order('ultimo_uso', { ascending: false });
+    caixa.innerHTML = (aps || []).map(a => `<div class="material">📱 ${esc(a.nome || 'Aparelho')} <small style="color:var(--texto2);margin-left:6px">desde ${dataBR(a.primeiro_uso)} · último uso ${dataBR(a.ultimo_uso)}</small></div>`).join('') || '<p>Nenhum aparelho.</p>';
+    if ((aps || []).length) caixa.innerHTML += `<button class="btn btn-fantasma btn-p" style="margin-top:8px" data-limpar-aparelhos="${esc(pf.user_id)}">Liberar aparelhos (ela registra de novo ao entrar)</button>`;
   }
 
   /* ── AÇÕES ────────────────────────────────────────────────────── */
@@ -976,7 +1119,14 @@
     if ((el = q('[data-ponto]'))) { irSlide(+el.dataset.ponto); return; }
     if ((el = q('[data-sair]'))) { await sb.auth.signOut(); location.hash = ''; location.reload(); return; }
     if ((el = q('[data-aba-adm]'))) { A.aba = el.dataset.abaAdm; render(false); return; }
-    if ((el = q('[data-recarregar-adm]'))) { A.alunas = null; render(false); return; }
+    if ((el = q('[data-recarregar-adm]'))) { A.alunas = null; A.reg = null; render(false); return; }
+    if ((el = q('[data-limpar-aparelhos]'))) { if (!confirm('Liberar os aparelhos desta aluna? Ela registra de novo quando entrar.')) return; const { error } = await sb.from('aparelhos').delete().eq('user_id', el.dataset.limparAparelhos); toast(error ? 'Erro: ' + error.message : 'Aparelhos liberados ✓'); fecharVeus(); return; }
+    if ((el = q('[data-mfa-ligar]'))) { ligar2fa(); return; }
+    if ((el = q('[data-mfa-confirmar]'))) { el.disabled = true; await confirmar2fa(el.dataset.mfaConfirmar); el.disabled = false; return; }
+    if ((el = q('[data-mfa-desligar]'))) { desligar2fa(); return; }
+    if ((el = q('[data-excluir-conta]'))) { excluirConta(); return; }
+    if ((el = q('[data-excluir-confirmar]'))) { el.disabled = true; await confirmarExclusao(); el.disabled = false; return; }
+    if ((el = q('[data-recarregar-pag]'))) { location.reload(); return; }
     if ((el = q('[data-ficha]'))) { abrirFicha(el.dataset.ficha); return; }
     if ((el = q('[data-liberar]'))) {
       const email = document.getElementById('libEmail').value.trim().toLowerCase(), prod = document.getElementById('libProd').value;
@@ -1026,7 +1176,7 @@
     if (!S.user || !S.pronto) return;
     document.body.classList.remove('tela-cheia');
     const [r, id] = rotaAtual();
-    const pg = { home: pgHome, minhas: pgMinhas, continuar: pgContinuar, gratis: pgGratis, loja: pgLoja, prompts: pgPrompts, perfil: pgPerfil, suporte: pgSuporte, admin: pgAdmin, breve: () => id === 'prompts' ? pgPrompts() : id === 'comunidade' ? pgComunidade() : id === 'indica' ? pgIndica() : pgBreve(id), comunidade: pgComunidade, lives: pgLives, indica: pgIndica, produto: () => pgProduto(id), aula: () => pgAula(id) }[r] || pg404;
+    const pg = { home: pgHome, minhas: pgMinhas, continuar: pgContinuar, gratis: pgGratis, loja: pgLoja, prompts: pgPrompts, perfil: pgPerfil, suporte: pgSuporte, admin: pgAdmin, breve: () => id === 'prompts' ? pgPrompts() : id === 'comunidade' ? pgComunidade() : id === 'indica' ? pgIndica() : pgBreve(id), comunidade: pgComunidade, lives: pgLives, indica: pgIndica, termos: pgTermos, privacidade: pgPrivacidade, produto: () => pgProduto(id), aula: () => pgAula(id) }[r] || pg404;
     const y = scrollY;
     document.getElementById('app').innerHTML = faixaSimulacao() + pg();
     menu(r === 'produto' || r === 'aula' ? 'minhas' : r === 'breve' ? (id === 'prompts' ? 'prompts' : 'breve/' + id) : r);
@@ -1040,19 +1190,26 @@
     document.body.classList.add('tela-cheia'); document.getElementById('menu').innerHTML = '';
     document.getElementById('app').innerHTML = await pgVerificar(decodeURIComponent(location.hash.split('/')[2] || ''));
   }
-  addEventListener('hashchange', () => { if (location.hash.startsWith('#/verificar/')) telaVerificar(); });
+  addEventListener('hashchange', () => { if (location.hash.startsWith('#/verificar/')) telaVerificar(); else if (!S.pronto && /^#\/(termos|privacidade)/.test(location.hash)) telaLegal(); else if (!S.pronto && !S.user && (location.hash === '#/' || location.hash === '')) telaLogin(); });
   async function iniciar(session) {
     if (location.hash.startsWith('#/verificar/')) { telaVerificar(); return; }
     if (S.recuperando) return;
-    if (!session) { S.user = null; S.pronto = false; telaLogin(); return; }
+    const legal = /^#\/(termos|privacidade)/.test(location.hash);
+    if (!session) { S.user = null; S.pronto = false; if (legal) telaLegal(); else telaLogin(); return; }
     if (S.user?.id === session.user.id && S.pronto) return;
+    if (!window.__CENTRAL_MOCK__) {
+      try {
+        const { data: nivel } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (nivel && nivel.nextLevel === 'aal2' && nivel.currentLevel !== 'aal2') { telaCodigo(); return; }
+      } catch (_) {}
+    }
     S.user = session.user;
     try {
       await carregar(); render();
       Promise.all([carregarAvisos(), carregarLives()]).then(() => { const r = rotaAtual()[0]; if (r === 'home') render(false); else pintarSino(); }).catch(() => {});
       if (!ler('central-tour-' + S.user.id)) setTimeout(() => comeceAqui(0), 700);
     }
-    catch (err) { document.getElementById('app').innerHTML = `<div class="pagina"><h1 class="titulo-pag">Ops</h1><p class="sub-pag">Não consegui carregar seus dados: ${esc(err.message || err)}</p><button class="btn btn-terra" onclick="location.reload()">Tentar de novo</button></div>`; }
+    catch (err) { if (err && err.limite) { S.pronto = false; telaLimite(); return; } document.getElementById('app').innerHTML = `<div class="pagina"><h1 class="titulo-pag">Ops</h1><p class="sub-pag">Não consegui carregar seus dados: ${esc(err.message || err)}</p><button class="btn btn-terra" data-recarregar-pag>Tentar de novo</button></div>`; }
   }
   sb.auth.onAuthStateChange((ev, session) => {
     if (ev === 'PASSWORD_RECOVERY') { S.recuperando = true; modoEntrada = 'novaSenha'; S.pronto = false; telaLogin(); return; }
