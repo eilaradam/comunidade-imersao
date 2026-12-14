@@ -1,0 +1,118 @@
+/* ══════════════════════════════════════════════════════════════
+   VISUAL D · grafite + amarelinho (escolhido em 14/12/2026)
+   Carrega por último e veste a Central inteira por cima do tema claro.
+   ══════════════════════════════════════════════════════════════ */
+body.claro {
+  --fundo: #FAF8F1; --sup: #FFFFFF; --sup2: #F3EEDF;
+  --amarelo: #FFEFA3; --amarelo-forte: #FFE47A; --grafite: #18181B;
+  --texto: #18181B; --texto2: #857C6A; --creme-titulo: #18181B;
+  --linha: #E8E0C8; --raio: 20px;
+}
+body.claro h1, body.claro h2, body.claro h3, body.claro h4, body.claro .poppins { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -.02em; }
+body.claro ::selection { background: var(--amarelo); color: var(--grafite); }
+body.claro .trilho { scrollbar-color: #D8CFB6 transparent; }
+
+/* ── menu grafite arredondado ─────────────────────────────────── */
+body.claro .menu { background: var(--grafite); color: #fff; border-radius: 0 32px 32px 0; padding: 24px 14px 14px; }
+body.claro .marca b { color: #fff; font-family: 'Inter'; font-weight: 700; font-size: 15px; }
+body.claro .marca svg { width: 26px; height: 26px; }
+body.claro .menu nav a { color: #A1A1AA; border-radius: 12px; padding: 10px 14px; }
+body.claro .menu nav a:hover { background: rgba(255,255,255,.06); color: #fff; }
+body.claro .menu nav a.ativo { background: var(--amarelo); color: var(--grafite); font-weight: 600; }
+body.claro .menu .menu-mini { margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 0; }
+body.claro .menu .menu-mini a { font-size: 12.5px; padding: 6px 14px; }
+body.claro .menu .menu-mini a svg { width: 15px; height: 15px; }
+body.claro .menu-ferr button { background: rgba(255,255,255,.08); color: #fff; }
+body.claro .menu .eu { border-top: 1px solid rgba(255,255,255,.08); color: #fff; }
+body.claro .menu .eu:hover { background: rgba(255,255,255,.06); }
+body.claro .menu .eu small { color: #A1A1AA; }
+body.claro .menu .av-letra { background: var(--amarelo); color: var(--grafite); }
+.tema-bt { display: none !important; }
+
+/* ── banner amarelinho com forma orgânica ─────────────────────── */
+body.claro .banner { background: var(--amarelo); height: 260px; border-radius: 28px; }
+body.claro .banner::after { display: none; }
+body.claro .banner::before { content: ''; position: absolute; right: 5%; top: 22px; width: 300px; height: 300px; border-radius: 42% 58% 60% 40% / 45% 40% 60% 55%; background: #fff; z-index: 1; }
+body.claro .banner .rabisco, body.claro .banner .estrela { display: none; }
+body.claro .banner .foto { filter: none; height: 115%; right: 6%; }
+body.claro .banner .txt { padding: 0 44px; max-width: 520px; }
+body.claro .banner .eyebrow { color: #7A5A12; text-transform: none; letter-spacing: 0; font-size: 15px; }
+body.claro .banner h1 { color: var(--grafite); font-size: 40px; font-weight: 700; margin: 6px 0 20px; }
+body.claro .banner .btn-creme { background: var(--grafite); color: #fff; }
+body.claro .carrossel .slide { border-radius: 28px; overflow: hidden; }
+
+/* ── botões e chips ───────────────────────────────────────────── */
+body.claro .btn { border-radius: 999px; }
+body.claro .btn-terra { background: var(--grafite); color: var(--amarelo); box-shadow: none; }
+body.claro .btn-terra:hover { background: #000; }
+body.claro .btn-creme { background: var(--grafite); color: #fff; }
+body.claro .btn-creme:hover { background: #000; }
+.btn-amarelo { background: var(--amarelo); color: var(--grafite); }
+.btn-amarelo:hover { background: var(--amarelo-forte); }
+body.claro .btn-p { border-radius: 999px; padding: 9px 16px; }
+body.claro .chip { letter-spacing: .06em; }
+body.claro .chip-terra, body.claro .chip-selo { background: #FFF6CA; color: #7A5A12; }
+body.claro .chip-ok { background: #E6F2DF; color: #2F6B2A; }
+body.claro .chip-lock, body.claro .chip-breve { background: var(--sup2); color: var(--texto2); }
+body.claro .ver-tudo { color: var(--texto2); font-weight: 600; }
+
+/* ── cursos: bloco branco, preço no cabeçalho, fotos pequenas ─── */
+body.claro .secao { margin-top: 28px; }
+body.claro .secao-cab h2 { font-size: 20px; font-weight: 700; }
+body.claro .secao.curso { background: var(--sup); border: 1px solid var(--linha); border-radius: 24px; padding: 22px 22px 8px; }
+body.claro .secao.bloqueada .trilho, body.claro .secao.breve .trilho { filter: none; }
+body.claro .secao.bloqueada .secao-cab h2 { color: var(--grafite); }
+.cab-venda { display: flex; align-items: center; gap: 12px; flex: none; }
+.cab-venda b { font-size: 18px; font-weight: 700; color: var(--grafite); }
+.cab-venda s { font-size: 13px; color: var(--texto2); }
+body.claro .mod { width: 132px; }
+body.claro .mod:hover { transform: translateY(-4px); }
+body.claro .mod .capa { aspect-ratio: 1 / 1; border-radius: 20px; background: var(--sup2); box-shadow: none; }
+body.claro .mod:hover .capa { box-shadow: 0 0 0 2px var(--amarelo-forte); }
+body.claro .mod .capa img.ft { filter: none; }
+body.claro .mod .capa::before, body.claro .mod .capa .faixas, body.claro .mod .capa .num, body.claro .mod .capa .tit { display: none; }
+body.claro .mod .capa .play span { background: var(--amarelo); width: 44px; height: 44px; box-shadow: none; }
+body.claro .mod .capa .play svg { fill: var(--grafite); }
+body.claro .secao.bloqueada .mod .capa::after { content: ''; position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%; z-index: 3;
+  background: rgba(255,255,255,.9) url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%2318181B" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>') center / 13px no-repeat; }
+body.claro .mod .rodape { padding-top: 8px; }
+body.claro .mod .rodape b { font-size: 13px; }
+body.claro .barra { background: var(--sup2); }
+
+/* ── aulas grátis e continuar ─────────────────────────────────── */
+body.claro .land { width: 260px; }
+body.claro .land .th { border-radius: 20px; background: var(--sup2); }
+body.claro .land .th img { filter: none; }
+body.claro .land .th .tag { background: #FFF6CA; color: #7A5A12; }
+
+/* ── Com a Lara e contratos: cartões pequenos lado a lado ─────── */
+body.claro .ex-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; align-items: start; }
+body.claro .ex-linha { border-radius: 24px; border: 1px solid var(--linha); box-shadow: none; }
+body.claro .ex-linha[open] { border-color: var(--amarelo-forte); grid-column: 1 / -1; }
+body.claro .ex-linha summary img { width: 48px; height: 48px; border-radius: 14px; }
+body.claro .ex-tit b { font-family: 'Inter'; font-size: 14px; }
+body.claro .ex-tit small { font-size: 12px; }
+body.claro .ex-corpo .lista li::before { color: #7A5A12; }
+
+/* ── chegando em 2027: etiquetas ──────────────────────────────── */
+.breve-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.breve-chips button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--linha); font-size: 13px; color: var(--texto2); transition: background .2s, color .2s; }
+.breve-chips button:hover { background: #fff; color: var(--grafite); }
+
+/* ── páginas internas ─────────────────────────────────────────── */
+body.claro .card, body.claro .modulo-bloco { border-radius: 24px; }
+body.claro .hero-prod { border-radius: 28px; }
+body.claro .modal { border-radius: 28px; }
+body.claro .modal .valor b { color: var(--grafite); }
+
+/* ── celular ──────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  body.claro .menu { border-radius: 0 28px 28px 0; }
+  body.claro .topo-mobile { background: rgba(250,248,241,.92); }
+  body.claro .banner { height: 340px; }
+  body.claro .banner::before { width: 220px; height: 220px; right: -20px; top: 20px; }
+  body.claro .banner h1 { font-size: 30px; }
+  body.claro .secao.curso { padding: 18px 16px 6px; }
+  body.claro .secao.curso .secao-cab { flex-wrap: wrap; }
+  body.claro .mod { width: 116px; }
+}

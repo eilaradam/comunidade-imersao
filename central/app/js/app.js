@@ -240,28 +240,25 @@
     const item = (r, i, t, extra = '') => `<a href="#/${r}" class="${rota === r ? 'ativo' : ''}">${ic(i)}<span>${t}</span>${extra}</a>`;
     const breve = S.admin ? '<span class="bolinha" style="background:var(--creme);color:#1B1B1B">prévia</span>' : '<span class="bolinha" style="background:var(--sup2);color:var(--texto2)">em breve</span>';
     document.getElementById('menu').innerHTML = `
-      <div class="marca-linha"><a href="#/home" class="marca">${estrela().replace('class="estrela ', 'style="color:#D87058" class="')}<div><b>Central<br>da Lara</b><small>área das alunas</small></div></a></div>
+      <div class="marca-linha"><a href="#/home" class="marca">${estrela().replace('class="estrela ', 'style="color:#D87058" class="')}<div><b>Central da Lara</b></div></a></div>
       <div class="menu-ferr"><button data-busca title="Buscar (⌘K)">🔎 <span>Buscar</span><kbd>⌘K</kbd></button><button data-sino title="Avisos">🔔<i class="sino-n" hidden></i></button></div>
       <nav>
         ${item('home', 'home', 'Home')}
         ${item('minhas', 'aulas', 'Minhas aulas')}
-        ${item('continuar', 'continuar', 'Continuar assistindo')}
         ${item('gratis', 'gratis', 'Aulas gratuitas')}
-        ${item('loja', 'loja', 'Loja de aulas')}
-        ${item('prompts', 'prompts', 'Prompts', '<span class="bolinha">novo</span>')}
+        ${item('loja', 'loja', 'Loja')}
+        ${item('prompts', 'prompts', 'Prompts')}
         ${item('comunidade', 'comu', 'Comunidade')}
         ${item('lives', 'continuar', 'Lives')}
-        ${item('indica', 'elo', 'Leva Junto')}
-        <div class="grupo">Em breve</div>
-        ${item('breve/vagas', 'vagas', 'Oportunidades', breve)}
-        <div class="grupo">Ajuda</div>
-        <a role="button" tabindex="0" style="cursor:pointer" data-tour="0">${ic('gratis')}<span>Comece por aqui</span></a>
-        ${item('suporte', 'suporte', 'Suporte')}
-        ${S.admin ? item('admin', 'admin', 'Admin') : ''}
-        ${S.admin ? `<a role="button" tabindex="0" style="cursor:pointer" data-sim-abrir>${ic('teatro')}<span>Ver como aluna</span></a>` : ''}
+        <div class="menu-mini">
+          ${item('indica', 'elo', 'Leva Junto')}
+          <a role="button" tabindex="0" style="cursor:pointer" data-tour="0">${ic('gratis')}<span>Comece por aqui</span></a>
+          ${item('suporte', 'suporte', 'Suporte')}
+          ${S.admin ? item('admin', 'admin', 'Admin') : ''}
+          ${S.admin ? `<a role="button" tabindex="0" style="cursor:pointer" data-sim-abrir>${ic('teatro')}<span>Ver como aluna</span></a>` : ''}
+        </div>
       </nav>
-      <button class="tema-bt" data-tema>${document.body.classList.contains('claro') ? '🌙 Mudar pro escuro' : '☀️ Mudar pro claro'}</button>
-      <a href="#/perfil" class="eu"><div class="av-letra">${esc(nomeAluna().slice(0, 1))}</div><div><b>${esc(nomeAluna())}</b><small>${esc(S.user.email)}</small></div></a>`;
+      <a href="#/perfil" class="eu"><div class="av-letra">${esc(nomeAluna().slice(0, 1))}</div><div><b>${esc(nomeAluna())}</b><small>meu perfil</small></div></a>`;
   }
 
   /* ── PEÇAS ────────────────────────────────────────────────────── */
@@ -274,6 +271,7 @@
       <div class="rodape"><b>${esc(m.titulo)}</b><small>${n ? n + ' aulas' : 'em gravação'}${!bloqueado && n ? ' · ' + pc + '%' : ''}</small>
         ${!bloqueado && n ? `<div class="barra"><i style="width:${pc}%"></i></div>` : ''}</div></div>`;
   }
+  const cadeadoMini = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   const listaTitulos = p => `<div class="mod-lista" data-desbloquear="${p.id}"><small>Dentro deste módulo</small>${listaAulas(p).map(a => `<div><span>🔒</span>${esc(a.titulo)}</div>`).join('')}</div>`;
   const painelVenda = p => `<div class="painel-venda"><div class="lock">${cadeadoSvg}</div>
       <small class="pv-eyebrow">${esc(p.selo || '')} · ${totalAulas(p)} aulas</small>
@@ -283,15 +281,14 @@
       <button class="pv-ver" data-desbloquear="${p.id}">ver as ${totalAulas(p)} aulas</button></div>`;
   function secaoProduto(p) {
     const tem = temAcesso(p.id), breve = p.status === 'em-breve';
-    const meta = breve ? `Lançamento: ${esc(p.lancamento || 'em breve')} · com ${esc(p.professora)}` : `${p.modulos.length} módulos · ${totalAulas(p)} aulas · com ${esc(p.professora)}`;
-    const chip = tem ? `<span class="chip chip-ok">${pct(p) === 100 ? 'Concluído' : 'Liberado'}</span>` : breve ? '<span class="chip chip-breve">Em breve</span>' : '<span class="chip chip-lock">Bloqueado</span>';
-    const direita = tem ? `<a class="ver-tudo" href="#/produto/${p.id}">Ver todas as aulas ${ic('proxima', 'width="14"')}</a>`
-      : breve ? '' : `<button class="btn btn-terra btn-p" data-desbloquear="${p.id}">${ic('zap')} Desbloquear</button>`;
+    const meta = breve ? `Lançamento: ${esc(p.lancamento || 'em breve')}` : `${p.modulos.length} módulos · ${totalAulas(p)} aulas`;
+    const chip = tem ? `<span class="chip chip-ok">${pct(p) === 100 ? 'Concluído' : pct(p) + '%'}</span>` : breve ? '<span class="chip chip-breve">Em breve</span>' : p.selo ? `<span class="chip chip-selo">${esc(p.selo)}</span>` : '';
+    const direita = tem ? `<a class="ver-tudo" href="#/produto/${p.id}">Ver aulas ${ic('proxima', 'width="14"')}</a>`
+      : breve ? '' : `<div class="cab-venda">${oferta(p).aluna ? `<s>${brl(p.preco)}</s>` : ''}<b>${brl(oferta(p).preco)}</b><button class="btn btn-amarelo btn-p" data-desbloquear="${p.id}">${cadeadoMini} Desbloquear</button></div>`;
     if (!p.modulos.length) return `<section class="secao breve"><div class="secao-cab"><div><h2>${esc(p.nome)} ${tem ? '<span class="chip chip-ok">Liberado</span>' : chip}</h2><div class="meta">${esc(p.sub || p.descricao || '')} · aulas em gravação</div></div>${tem ? '' : direita}</div></section>`;
-    return `<section class="secao ${tem ? '' : breve ? 'breve' : 'bloqueada com-painel'}" id="sec-${p.id}">
+    return `<section class="secao curso ${tem ? '' : breve ? 'breve' : 'bloqueada'}" id="sec-${p.id}">
       <div class="secao-cab"><div><h2>${esc(p.nome)} ${chip}</h2><div class="meta">${meta}</div></div>${direita}</div>
-      <div class="area"><div class="trilho">${p.modulos.map((m, i) => cardModulo(p, m, i, !tem)).join('')}${!tem && !breve ? listaTitulos(p) : ''}</div>
-        ${!tem && !breve ? painelVenda(p) : ''}
+      <div class="area"><div class="trilho">${p.modulos.map((m, i) => cardModulo(p, m, i, !tem)).join('')}</div>
         ${breve ? `<div class="cadeado-flutua"><div class="lock">${cadeadoSvg}</div><div class="preco">${esc(p.sub || '')}</div></div>` : ''}</div></section>`;
   }
   function cardLand(a, tag) {
@@ -314,9 +311,8 @@
     const cont = paraContinuar();
     const gratis = produto('gratis');
     const slides = [`<div class="slide slide-html"><div class="banner">${rabisco()}<img class="foto" src="img/lara-banner.png" alt="Lara Dam">${estrela('e1')}${estrela('e2')}
-      <div class="txt"><div class="eyebrow">Oi, ${esc(nomeAluna())} 👋</div><h1>Central da Lara</h1><span class="fita">${meus.length ? 'que bom te ver aqui' : 'comece pelas aulas gratuitas'}</span>
-      <p>${cont[0] ? `Você parou em <b>${esc(cont[0].titulo)}</b>.` : 'Tudo o que eu ensino sobre UGC, num lugar só.'}</p>
-      ${cont[0] ? `<a class="btn btn-creme" href="#/aula/${cont[0].id}">${ic('play', 'fill="currentColor" stroke="none"')} Continuar assistindo</a>` : gratis && listaAulas(gratis)[0] ? `<a class="btn btn-creme" href="#/aula/${listaAulas(gratis)[0].id}">${ic('play', 'fill="currentColor" stroke="none"')} Assistir aula gratuita</a>` : ''}</div></div></div>`];
+      <div class="txt"><div class="eyebrow">Oi, ${esc(nomeAluna())}</div><h1>${cont[0] ? 'Continue de onde parou' : 'Bora começar?'}</h1>
+      ${cont[0] ? `<a class="btn btn-creme" href="#/aula/${cont[0].id}">${ic('play', 'fill="currentColor" stroke="none"')} ${esc(cont[0].titulo)}</a>` : gratis && listaAulas(gratis)[0] ? `<a class="btn btn-creme" href="#/aula/${listaAulas(gratis)[0].id}">${ic('play', 'fill="currentColor" stroke="none"')} Assistir aula gratuita</a>` : ''}</div></div></div>`];
     vendaveis.filter(p => p.banner_url).sort((a, b) => (S.acessos.has(b.id) ? 1 : 0) - (S.acessos.has(a.id) ? 1 : 0)).forEach(p => {
       const tem = temAcesso(p.id), c = cont.find(a => a.prod.id === p.id);
       const acao = tem ? `<a class="btn btn-creme" href="${c ? '#/aula/' + c.id : '#/produto/' + p.id}">${ic('play', 'fill="currentColor" stroke="none"')} ${c ? 'Continuar: ' + esc(c.titulo) : 'Assistir'}</a>`
@@ -328,14 +324,14 @@
     const lv = X.lives && proximas()[0];
     const liveSec = lv ? `<section class="secao"><div class="secao-cab"><div><h2>Próxima live</h2></div><a class="ver-tudo" href="#/lives">Agenda ${ic('proxima', 'width="14"')}</a></div><div class="lives">${cardLive(lv)}</div></section>` : '';
     const contSec = cont.length ? `<section class="secao"><div class="secao-cab"><div><h2>Continuar assistindo</h2></div></div><div class="trilho">${cont.map(a => cardLand(a)).join('')}</div></section>` : '';
-    const gratisSec = gratis && totalAulas(gratis) ? `<section class="secao"><div class="secao-cab"><div><h2>Aulas gratuitas <span class="chip chip-terra">Grátis</span></h2><div class="meta">Liberadas pra todo mundo que tem conta</div></div><a class="ver-tudo" href="#/gratis">Ver todas ${ic('proxima', 'width="14"')}</a></div>
+    const gratisSec = gratis && totalAulas(gratis) ? `<section class="secao"><div class="secao-cab"><div><h2>Aulas gratuitas</h2></div><a class="ver-tudo" href="#/gratis">Ver todas ${ic('proxima', 'width="14"')}</a></div>
       <div class="trilho">${listaAulas(gratis).map(a => cardLand(a, S.prog[a.id]?.concluida ? 'Assistida' : 'Grátis')).join('')}</div></section>` : '';
     const titulo = t => `<h3 class="poppins" style="margin-top:56px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--texto2)">${t}</h3>`;
     return `<div class="pagina">${carrossel}${liveSec}${contSec}${meus.map(secaoProduto).join('')}${gratisSec}
       ${bloqueados.length ? titulo('Pra você ir além') + bloqueados.map(secaoProduto).join('') : ''}
-      ${blocoExtras(servicos, 'Com a Lara <span class="chip chip-terra">Individual</span>', 'Só você e eu, olhando pro seu caso')}
-      ${blocoExtras(materiais, 'Contratos e materiais', 'Pra usar hoje, sem precisar de curso')}
-      ${breve.length ? titulo('Chegando em 2027') + breve.map(secaoProduto).join('') : ''}</div>`;
+      ${blocoExtras(servicos, 'Com a Lara', '')}
+      ${blocoExtras(materiais, 'Contratos e materiais', '')}
+      ${breve.length ? titulo('Chegando em 2027') + `<div class="breve-chips">${breve.map(p => `<button data-desbloquear="${p.id}">${esc(p.nome)}</button>`).join('')}</div>` : ''}</div>`;
   }
   const rabisco = () => `<svg class="rabisco" viewBox="0 0 400 200" fill="none" stroke="#D87058" stroke-linecap="round"><path d="M20 150 L380 40" stroke-width="16"/><path d="M60 180 L390 85" stroke-width="5"/><path d="M200 20 q 40 30 90 -6" stroke-width="4"/></svg>`;
 
