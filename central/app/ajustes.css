@@ -42,3 +42,8 @@ button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 .modal, .veu { overscroll-behavior: contain; }
 h1, h2, h3 { text-wrap: balance; }
+
+/* descrição da aula */
+.aula-sobre { margin: 6px 0 18px; color: var(--texto2); font-size: 14px; line-height: 1.6; max-width: 70ch; }
+.aula-sobre p + p { margin-top: 8px; }
+#materiais h3 + .material { margin-top: 8px; }

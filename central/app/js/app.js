@@ -514,9 +514,10 @@
     else { const p = v.querySelector('.lousa p'); if (p) p.textContent = 'O vídeo desta aula entra em breve.'; }
     const mats = Array.isArray(data?.materiais) ? data.materiais : [];
     const box = document.getElementById('materiais');
-    if (box && (mats.length || data?.prompt)) {
+    const sobre = (data?.descricao || '').trim();
+    if (box && (mats.length || data?.prompt || sobre)) {
       box.hidden = false;
-      box.innerHTML = `<h3>Materiais da aula</h3>${mats.map(m => `<div class="material">📄 ${esc(m.nome || 'Material')}<a class="btn btn-fantasma btn-p" href="${esc(m.url)}" target="_blank" rel="noopener">Abrir</a></div>`).join('')}
+      box.innerHTML = `${sobre ? `<h3>Sobre esta aula</h3><div class="aula-sobre">${sobre.split('\n').map(l => `<p>${esc(l)}</p>`).join('')}</div>` : ''}${mats.length || data?.prompt ? '<h3>Materiais e links</h3>' : ''}${mats.map(m => `<div class="material">${/\.pdf($|\?)/i.test(m.url) ? '📄' : '🔗'} ${esc(m.nome || 'Material')}<a class="btn btn-fantasma btn-p" href="${esc(m.url)}" target="_blank" rel="noopener">Abrir</a></div>`).join('')}
         ${data?.prompt ? `<div class="material">✨ Prompt da aula<button class="btn btn-fantasma btn-p" data-copiar-prompt>Copiar</button></div>` : ''}`;
       box.dataset.prompt = data?.prompt || '';
     }
