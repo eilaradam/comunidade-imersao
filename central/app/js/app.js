@@ -439,13 +439,13 @@
   function blocoSeguranca() {
     if (S.simula) return '';
     if (X.aparelhos === undefined) { X.aparelhos = null; sb.from('aparelhos').select('*').eq('user_id', S.user.id).order('ultimo_uso', { ascending: false }).then(r => { X.aparelhos = r.data || []; if (rotaAtual()[0] === 'perfil') render(false); }); }
-    const tem2fa = (S.mfa || []).length > 0;
-    return `<div class="card" style="margin-top:16px;max-width:640px"><h3>🔐 Código do celular (2FA)</h3>
-        <p>${tem2fa ? '<b style="color:#86efac">Ligado.</b> Pra entrar, além da senha, você digita o código do app autenticador.' : 'Deixa sua conta muito mais segura: além da senha, pede um código do app autenticador (Google Authenticator, Authy ou o app Senhas do iPhone).'}${S.admin && !tem2fa ? ' <b style="color:#fbbf24">Admin: ligue isto.</b>' : ''}</p>
-        ${tem2fa ? '<button class="btn btn-fantasma btn-p" style="margin-top:12px" data-mfa-desligar>Desligar o código</button>' : '<button class="btn btn-terra btn-p" style="margin-top:12px" data-mfa-ligar>Ligar o código do celular</button>'}</div>
-      <div class="card" style="margin-top:16px;max-width:640px"><h3>📱 Meus aparelhos</h3>
-        <p>A Central abre em até 3 aparelhos por conta. Aparelho que fica 30 dias sem usar sai sozinho. Trocou de celular? Fala com o suporte.</p>
-        ${X.aparelhos === null ? '<p>Carregando…</p>' : (X.aparelhos || []).map(a => `<div class="material">${a.aparelho_id === APARELHO ? '🟢' : '⚪'} ${esc(a.nome || 'Aparelho')} <small style="color:var(--texto2);margin-left:6px">${a.aparelho_id === APARELHO ? 'este aparelho · ' : ''}último uso ${dataBR(a.ultimo_uso)}</small></div>`).join('') || '<p>Nenhum aparelho registrado ainda.</p>'}</div>
+    const tem2fa = (S.mfa || []).length > 0, pago = ehAluna();
+    return `${!S.admin ? '' : `<div class="card" style="margin-top:16px;max-width:640px"><h3>🔐 Código do celular (2FA)</h3>
+        <p>${tem2fa ? '<b style="color:#86efac">Ligado.</b> Pra entrar, além da senha, você digita o código do app autenticador.' : 'Só pra admin: além da senha, pede o código do app autenticador (Google Authenticator ou Senhas do iPhone). Depois de ligado, o Admin só abre com o código.'}${!tem2fa ? ' <b style="color:#fbbf24">Ligue isto.</b>' : ''}</p>
+        ${tem2fa ? '<button class="btn btn-fantasma btn-p" style="margin-top:12px" data-mfa-desligar>Desligar o código</button>' : '<button class="btn btn-terra btn-p" style="margin-top:12px" data-mfa-ligar>Ligar o código do celular</button>'}</div>`}
+      ${!pago || S.admin ? '' : `<div class="card" style="margin-top:16px;max-width:640px"><h3>📱 Meus aparelhos</h3>
+        <p>Seus módulos pagos abrem em até 3 aparelhos. Aparelho que fica 30 dias sem usar sai sozinho. Trocou de celular? Fala com o suporte.</p>
+        ${X.aparelhos === null ? '<p>Carregando…</p>' : (X.aparelhos || []).map(a => `<div class="material">${a.aparelho_id === APARELHO ? '🟢' : '⚪'} ${esc(a.nome || 'Aparelho')} <small style="color:var(--texto2);margin-left:6px">${a.aparelho_id === APARELHO ? 'este aparelho · ' : ''}último uso ${dataBR(a.ultimo_uso)}</small></div>`).join('') || '<p>Nenhum aparelho registrado ainda.</p>'}</div>`}
       <div class="card" style="margin-top:16px;max-width:640px"><h3>Seus dados</h3>
         <p>Leia os <a href="#/termos" style="color:var(--terra)">Termos de uso</a> e a <a href="#/privacidade" style="color:var(--terra)">Política de privacidade</a>. Você pode excluir sua conta quando quiser: apagamos perfil, progresso, anotações, favoritas e mensagens da comunidade. Os registros de compra ficam guardados porque a lei fiscal exige.</p>
         <button class="btn btn-fantasma btn-p" style="margin-top:12px;color:#fca5a5" data-excluir-conta>Excluir minha conta</button></div>`;
@@ -529,7 +529,7 @@
   const pgTermos = () => `<div class="pagina legal"><h1 class="titulo-pag">Termos de uso</h1><p class="sub-pag">Atualizado em 13/12/2026</p>
     <div class="card" style="margin-top:20px;max-width:760px">
     <h3>1. O que é a Central</h3><p>A Central da Lara é a área das alunas dos cursos da Lara Dam: aulas, prompts, materiais, lives e comunidade. Criar conta é grátis. Os módulos pagos são comprados pela Kiwify e liberados no e-mail da compra.</p>
-    <h3>2. Sua conta é só sua</h3><p>O acesso é pessoal e intransferível. Não compartilhe sua senha. A conta abre em até 3 aparelhos. Se percebermos uso compartilhado, o acesso pode ser suspenso.</p>
+    <h3>2. Sua conta é só sua</h3><p>O acesso é pessoal e intransferível. Não compartilhe sua senha. Os módulos pagos abrem em até 3 aparelhos por conta. Se percebermos uso compartilhado, o acesso pode ser suspenso.</p>
     <h3>3. O conteúdo é protegido</h3><p>Aulas, prompts, modelos de portfólio e materiais são protegidos por direito autoral. Você pode usar tudo no seu próprio trabalho. Não pode copiar, revender, repassar, publicar ou gravar a tela pra distribuir. Isso vale também pra prompts e sites de modelo.</p>
     <h3>4. Comunidade</h3><p>Respeito sempre. Não é permitido spam, golpe, venda de produtos alheios, discurso de ódio nem expor outras pessoas. Mensagens podem ser apagadas e contas silenciadas.</p>
     <h3>5. Compras e reembolso</h3><p>Pagamento, nota e reembolso são feitos pela Kiwify, dentro do prazo de 7 dias garantido pelo Código de Defesa do Consumidor. No reembolso, o acesso ao módulo é retirado.</p>
@@ -543,7 +543,7 @@
     <h3>Pra que usamos</h3><p>Pra liberar seus módulos, salvar seu progresso, emitir certificado, proteger sua conta e mandar e-mails da Central (acesso, senha e avisos dos cursos).</p>
     <h3>Com quem compartilhamos</h3><p>Só com os serviços que fazem a Central funcionar: Supabase (banco de dados), Kiwify (pagamentos), Resend (envio de e-mail) e a plataforma de vídeo. Nunca vendemos seus dados.</p>
     <h3>Seus direitos</h3><p>Você pode ver, corrigir e excluir seus dados. Pra excluir, vá em Meu perfil e clique em Excluir minha conta. Os registros de compra ficam guardados pelo prazo que a lei fiscal exige.</p>
-    <h3>Segurança</h3><p>Banco com regras de acesso por pessoa, senha mínima de 8 caracteres, código do celular opcional (2FA) e limite de aparelhos por conta.</p>
+    <h3>Segurança</h3><p>Banco com regras de acesso por pessoa, senha mínima de 8 caracteres, código do celular pra admin (2FA) e limite de aparelhos nos módulos pagos.</p>
     <h3>Contato</h3><p>Dúvidas sobre seus dados: ${CONTATO}</p></div></div>`;
   function telaLegal() {
     document.body.classList.add('tela-cheia'); document.getElementById('menu').innerHTML = '';
