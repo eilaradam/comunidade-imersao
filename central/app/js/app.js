@@ -150,7 +150,7 @@
       ...p,
       modulos: (p.modulos || []).sort((a, b) => a.ordem - b.ordem).map(m => ({ ...m, aulas: (m.aulas || []).filter(a => a.publicada !== false).sort((a, b) => a.ordem - b.ordem) })),
     }));
-    S.produtos.forEach((p, i) => { p.capa_url = arte(i, 0); p.banner_url = null; p.modulos.forEach((m, k) => { m.foto_url = arte(i, k + 1); }); });
+    S.produtos.forEach((p, i) => { p.capa_url = arte(i); p.banner_url = null; p.modulos.forEach(m => { m.foto_url = arte(i); }); });
     S.admin = !!(adm.data && adm.data.length);
     // links protegidos (sql 020): 30% OFF só pra aluna, agenda só pra quem comprou
     const [la, lg] = await Promise.all([sb.from('produtos_aluna').select('*'), sb.from('produtos_agenda').select('*')]);
@@ -242,14 +242,9 @@
   /* Capas ilustradas (prévia): cor por curso, estrela da Central e faixas. Sem foto. */
   const PALETA = [['#D87058', '#FFF6DF', '#1B1B1B'], ['#1B1B1B', '#D87058', '#FFF6DF'], ['#E9B949', '#1B1B1B', '#FFF6DF'], ['#7D8F69', '#FFF6DF', '#1B1B1B'],
     ['#2F5D62', '#E9B949', '#FFF6DF'], ['#F3E6C4', '#D87058', '#1B1B1B'], ['#B9563F', '#F3E6C4', '#1B1B1B']];
-  function arte(i, v) {
-    const [bg, a, b] = PALETA[i % PALETA.length];
-    const cx = [1100, 500, 1150, 420, 800][v % 5], cy = [760, 880, 820, 740, 860][v % 5], r = [330, 260, 300, 240, 280][v % 5];
-    const raios = Array.from({ length: 8 }, (_, k) => { const t = k * Math.PI / 4; return `<line x1="${cx}" y1="${cy}" x2="${(cx + Math.cos(t) * r).toFixed(0)}" y2="${(cy + Math.sin(t) * r).toFixed(0)}"/>`; }).join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1600" preserveAspectRatio="xMidYMid slice"><rect width="1600" height="1600" fill="${bg}"/>
-      <g stroke="${a}" stroke-linecap="round" fill="none"><path d="M-100 ${1300 - v * 60} L1700 ${700 - v * 60}" stroke-width="90" opacity=".9"/><path d="M-100 ${1450 - v * 60} L1700 ${850 - v * 60}" stroke-width="22" opacity=".9"/></g>
-      <g stroke="${b}" stroke-width="46" stroke-linecap="round">${raios}</g><circle cx="${1600 - cx / 2}" cy="${300 + v * 40}" r="26" fill="${b}"/></svg>`;
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  function arte(i) {
+    const cor = ['#D87058', '#1B1B1B', '#E0A93B', '#7D8F69', '#2F5D62', '#B9563F'][i % 6];
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" preserveAspectRatio="none"><rect width="16" height="16" fill="${cor}"/></svg>`);
   }
 
   /* ── MENU ─────────────────────────────────────────────────────── */
