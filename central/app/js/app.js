@@ -330,7 +330,7 @@
     const topo = (tem || curso) ? `<a class="pv-capa-link" href="#/${amostra ? 'aula/' + amostra.id : 'produto/' + p.id}">${img}<span class="pv-nome">${esc(p.nome)}</span></a>`
       : `<button class="pv-capa-link" data-desbloquear="${p.id}">${img}<span class="pv-nome">${esc(p.nome)}</span></button>`;
     const pe = pc !== null ? `<span class="pv-prog"><span class="pv-c-barra"><i style="width:${pc}%"></i></span><small>${pc}%</small></span>`
-      : tem ? '' : br ? '<span class="pv-pe">em breve</span>' : p.preco ? (amostra ? `<a class="pv-amostra" href="#/aula/${amostra.id}">▶ 1ª aula grátis</a>` : '') + `<button class="pv-venda" data-desbloquear="${p.id}"><b>${brl(oferta(p).preco)}</b><i>Desbloquear</i></button>` : '';
+      : tem ? '' : br ? '<span class="pv-pe">em breve</span>' : p.preco ? (amostra ? `<a class="pv-amostra" href="#/aula/${amostra.id}">▶ 1ª aula grátis</a>` : '<span class="pv-amostra vazio" aria-hidden="true"></span>') + `<button class="pv-venda" data-desbloquear="${p.id}"><b>${brl(oferta(p).preco)}</b><i>Desbloquear</i></button>` : '';
     return `<div class="pv-capa ${tem ? '' : 'sem'}">${topo}${pe}</div>`;
   }
   function pgHome() {
