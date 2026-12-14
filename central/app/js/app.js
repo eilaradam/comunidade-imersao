@@ -151,6 +151,13 @@
       modulos: (p.modulos || []).sort((a, b) => a.ordem - b.ordem).map(m => ({ ...m, aulas: (m.aulas || []).filter(a => a.publicada !== false).sort((a, b) => a.ordem - b.ordem) })),
     }));
     S.produtos.forEach((p, i) => { p.capa_url = arte(i); p.banner_url = null; p.modulos.forEach(m => { m.foto_url = arte(i); }); });
+    // prévia (thumbnail) das aulas grátis que já têm vídeo
+    const livres = S.produtos.flatMap(p => p.modulos.flatMap(m => m.aulas.filter(a => a.gratis || p.id === 'gratis')));
+    if (livres.length) {
+      const { data: cs } = await sb.from('aulas_conteudo').select('aula_id, panda_video_id, youtube_id').in('aula_id', livres.map(a => a.id));
+      (cs || []).forEach(c => { const a = livres.find(x => x.id === c.aula_id); const pv = (c.panda_video_id || '').match(/[?&]v=([0-9a-f-]{36})/i);
+        if (a) a.thumb = c.youtube_id ? `https://i.ytimg.com/vi/${encodeURIComponent(c.youtube_id)}/maxresdefault.jpg` : pv ? `https://cdn.pandavideo.com/vz-d88ad951-ad6/${pv[1]}/thumbnail.jpg` : null; });
+    }
     S.admin = !!(adm.data && adm.data.length);
     // links protegidos (sql 020): 30% OFF só pra aluna, agenda só pra quem comprou
     const [la, lg] = await Promise.all([sb.from('produtos_aluna').select('*'), sb.from('produtos_agenda').select('*')]);
@@ -305,7 +312,7 @@
   }
   function cardLand(a, tag) {
     const v = S.prog[a.id]; const pc = v?.concluida ? 100 : 0;
-    return `<div class="land" data-aula="${a.id}"><div class="th"><img src="${esc(a.mod.foto_url || a.prod.capa_url)}" alt="" loading="lazy"><span class="dur">${dur(a.duracao_seg)}</span>
+    return `<div class="land" data-aula="${a.id}"><div class="th"><img src="${esc(a.thumb || a.mod.foto_url || a.prod.capa_url)}" alt="" loading="lazy"><span class="dur">${dur(a.duracao_seg)}</span>
       ${tag ? `<span class="tag chip chip-terra">${tag}</span>` : ''}${pc ? `<div class="barra"><i style="width:${pc}%"></i></div>` : ''}</div>
       <b>${esc(a.titulo)}</b><small>${esc(a.prod.nome)} · ${esc(a.mod.titulo)}</small></div>`;
   }
@@ -336,8 +343,8 @@
     const gratis = produto('gratis');
     const cadeado = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
     const capa = p => capaPrat(p);
-    const aulaCapa = a => `<button class="pv-capa" data-aula="${a.id}"><span class="pv-img"><img src="${esc(a.mod.foto_url || a.prod.capa_url)}" alt="" loading="lazy"><b class="pv-tit">${esc(a.titulo)}</b></span><span class="pv-nome">${esc(a.titulo)}</span><span class="pv-pe">${a.prod.id === 'gratis' ? 'grátis · ' : ''}${dur(a.duracao_seg)}</span></button>`;
-    const aulaYt = a => `<button class="pv-yt" data-aula="${a.id}"><span class="pv-yt-img"><img src="${esc(a.mod.foto_url || a.prod.capa_url)}" alt="" loading="lazy"><i>${dur(a.duracao_seg)}</i>${S.prog[a.id]?.concluida ? '<u>assistida</u>' : ''}</span><b>${esc(a.titulo)}</b><small>grátis</small></button>`;
+    const aulaCapa = a => `<button class="pv-capa" data-aula="${a.id}"><span class="pv-img"><img src="${esc(a.thumb || a.mod.foto_url || a.prod.capa_url)}" alt="" loading="lazy"><b class="pv-tit">${esc(a.titulo)}</b></span><span class="pv-nome">${esc(a.titulo)}</span><span class="pv-pe">${a.prod.id === 'gratis' ? 'grátis · ' : ''}${dur(a.duracao_seg)}</span></button>`;
+    const aulaYt = a => `<button class="pv-yt" data-aula="${a.id}"><span class="pv-yt-img"><img src="${esc(a.thumb || a.mod.foto_url || a.prod.capa_url)}" alt="" loading="lazy"><i>${dur(a.duracao_seg)}</i>${S.prog[a.id]?.concluida ? '<u>assistida</u>' : ''}</span><b>${esc(a.titulo)}</b><small>grátis</small></button>`;
     const ytBreve = () => `<div class="pv-yt breve"><span class="pv-yt-img"><em>${ic('play', 'fill="currentColor" stroke="none"')}</em><i>em breve</i></span><b>Aula nova chegando</b><small>grátis</small></div>`;
     const ferrs = SECOES.filter(([k, , d]) => d && k !== 'outro').map(([k, , d, cor, em]) => `<a class="pv-ferr" href="#/prompts" data-ferr="${k}"><span style="background:${cor}">${em}</span><b>${esc(CATS[k].replace(/^\S+\s/, m => /[a-zà-ú]/i.test(m) ? m : ''))}</b><small>${esc(d)}</small></a>`);
     const prat = (t, itens) => itens.length ? `<section class="pv-prat"><h2>${t}</h2><div class="pv-fila">${itens.join('')}</div></section>` : '';
@@ -357,7 +364,7 @@
     const nMod = alvo ? alvo.prod.modulos.indexOf(alvo.mod) + 1 : 0;
     const bora = alvo ? `<h1 class="pv-bora"><em>oi, ${esc(nomeAluna())}!</em> ${cont ? `bora pro módulo ${nMod}?` : 'bora começar?'}</h1>` : '';
     const trilha = alvo && alvo.prod.modulos.length > 1 ? `<span class="pv-trilha" title="módulo ${nMod} de ${alvo.prod.modulos.length}">${alvo.prod.modulos.map(m => `<i class="${m === alvo.mod ? 'agora' : pctMod(m) === 100 ? 'ok' : ''}"></i>`).join('')}</span>` : '';
-    const contCard = alvo ? `<a class="pv-cont2" href="#/aula/${alvo.id}"><img src="${esc(alvo.mod.foto_url || alvo.prod.capa_url)}" alt="">
+    const contCard = alvo ? `<a class="pv-cont2" href="#/aula/${alvo.id}"><img src="${esc(alvo.thumb || alvo.mod.foto_url || alvo.prod.capa_url)}" alt="">
       <span class="pv-c-txt"><small>${cont ? 'Continuar assistindo' : 'Comece por aqui'}</small><b>${esc(alvo.titulo)}</b><em>${esc(alvo.prod.nome)}${trilha ? ` · módulo ${nMod} de ${alvo.prod.modulos.length}` : ''}</em>${trilha}</span>
       <span class="pv-c-pct"><strong>${pcAlvo}%</strong><span class="pv-c-barra"><i style="width:${pcAlvo}%"></i></span></span>
       <span class="pv-c-play">${ic('play', 'fill="currentColor" stroke="none"')}</span></a>` : '';
@@ -463,13 +470,13 @@
     const cad = '<span class="cad-lat"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>';
     const grupos = a.prod.modulos.map((m, mi) => `<div class="gm">Módulo ${mi + 1} · ${esc(m.titulo)}</div>` + m.aulas.map(x => travada(x)
       ? `<div class="item-lat trava" data-desbloquear="${a.prod.id}" title="Aula bloqueada">${cad}<img src="${esc(m.foto_url || a.prod.capa_url)}" alt=""><div class="t">${esc(semEmoji(x.titulo))}<small>${dur(x.duracao_seg)}</small></div></div>` : `
-      <div class="item-lat ${x.id === id ? 'atual' : ''}" data-aula="${x.id}">${!dono && x.id === id ? '<span class="tag-gratis">grátis</span>' : `<span class="check ${S.prog[x.id]?.concluida ? 'on' : ''}" data-check="${x.id}"></span>`}<img src="${esc(m.foto_url || a.prod.capa_url)}" alt=""><div class="t">${esc(semEmoji(x.titulo))}<small>${dur(x.duracao_seg)}</small></div></div>`).join('')).join('');
+      <div class="item-lat ${x.id === id ? 'atual' : ''}" data-aula="${x.id}">${!dono && x.id === id ? '<span class="tag-gratis">grátis</span>' : `<span class="check ${S.prog[x.id]?.concluida ? 'on' : ''}" data-check="${x.id}"></span>`}<img src="${esc(x.thumb || m.foto_url || a.prod.capa_url)}" alt=""><div class="t">${esc(semEmoji(x.titulo))}<small>${dur(x.duracao_seg)}</small></div></div>`).join('')).join('');
     setTimeout(() => carregarConteudo(id), 0);
     return `<div class="pagina">
       <div class="migalha"><a href="#/home">Home</a> › ${a.prod.id === 'gratis' ? '<a href="#/gratis">Aulas gratuitas</a>' : `<a href="#/produto/${a.prod.id}">${esc(a.prod.nome)}</a>`}${a.mod.titulo !== a.prod.nome ? ` › <span>${esc(a.mod.titulo)}</span>` : ''}</div>
       ${dono ? '' : `<div class="pv-faixa"><div><b>Gostou? Essa aula é uma amostra grátis de ${esc(a.prod.nome)}.</b><span>Pra assistir as ${a.lista.length} aulas completas, desbloqueie o curso${a.prod.preco ? ' por ' + brl(oferta(a.prod).preco) : ''}.</span></div><button class="btn btn-terra btn-p" data-desbloquear="${a.prod.id}">${ic('zap')} Desbloquear</button></div>`}
       <div class="player-wrap"><div>
-        <div class="video" id="video"><img src="${esc(a.mod.foto_url || a.prod.capa_url)}" alt=""><div class="lousa"><h2>${esc(a.titulo)}</h2><p>Carregando o vídeo…</p></div></div>
+        <div class="video" id="video"><img src="${esc(a.thumb || a.mod.foto_url || a.prod.capa_url)}" alt=""><div class="lousa"><h2>${esc(a.titulo)}</h2><p>Carregando o vídeo…</p></div></div>
         <div class="info-aula"><div><div class="mod-nome">${esc(a.mod.titulo)} · aula ${a.idx + 1} de ${a.lista.length}</div><h1>${esc(a.titulo)}</h1></div>
           <div class="direita">
             <button class="bt-ic ${S.favs.has(id) ? 'on' : ''}" data-fav="${id}" title="Favoritar">${S.favs.has(id) ? '♥' : '♡'}</button>
