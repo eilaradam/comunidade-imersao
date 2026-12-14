@@ -354,7 +354,7 @@
       <span class="pv-c-play">${ic('play', 'fill="currentColor" stroke="none"')}</span></a>` : '';
     return `<div class="pagina pv">${S.admin || S.simula ? seletorMeus() : ''}${topo}${contCard}
       ${meus.filter(p => totalAulas(p) && pct(p) === 100).map(p => `<div class="pv-cert"><span>🎓</span><div><b>Você terminou ${esc(p.nome)}!</b><small>Seu certificado está pronto, com o seu nome.</small></div><button class="btn btn-terra btn-p" data-certificado="${p.id}">Pegar meu certificado</button></div>`).join('')}
-      ${meusBloco(meus)}
+      ${meusBloco(meus.length ? meus : S.admin ? cursos.filter(p => totalAulas(p)) : [])}
       ${gratis ? prat('Aulas gratuitas', listaAulas(gratis).map(aulaYt).concat([ytBreve(), ytBreve(), ytBreve()])) : ''}
       ${prat('Suas ferramentas', ferrs)}
       ${prat('Minhas favoritas', [...S.favs].map(acharAula).filter(Boolean).map(aulaCapa))}
