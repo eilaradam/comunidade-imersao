@@ -689,8 +689,11 @@
   async function carregarZap() {
     const { data } = await sb.from('config').select('valor').eq('chave', 'whatsapp_suporte').maybeSingle();
     const a = document.getElementById('zapSup'), t = document.getElementById('zapEspera'); if (!a) return;
-    const n = String(data?.valor ?? '').replace(/\D/g, '');
-    if (n.length >= 12) { a.href = 'https://wa.me/' + n; a.hidden = false; t.remove(); }
+    const ns = String(data?.valor ?? '').split(',').map(x => x.replace(/\D/g, '')).filter(x => x.length >= 12);
+    if (ns.length) {
+      a.href = 'https://wa.me/' + ns[0]; a.hidden = false; t.remove();
+      ns.slice(1).forEach((n, i) => { const b = a.cloneNode(true); b.removeAttribute('id'); b.href = 'https://wa.me/' + n; b.className = 'btn btn-fantasma btn-p'; b.style.marginLeft = '8px'; b.textContent = 'Outro número'; a.after(b); });
+    }
     else t.textContent = 'O WhatsApp de suporte entra aqui em breve. Enquanto isso, chama no Instagram @eilaradam.';
   }
   const pgSuporte = () => `<div class="pagina"><h1 class="titulo-pag">Suporte</h1><p class="sub-pag">Comprou e não apareceu? Comprou com outro e-mail? Fala com a gente.</p>
