@@ -33,6 +33,12 @@ const responde = (corpo: unknown, status = 200) =>
 /** Tira espaço e maiúscula, pra "Maria@Gmail.com " achar "maria@gmail.com". */
 const arruma = (s: string) => String(s ?? '').trim().toLowerCase();
 
+/** E-mail de verdade, sem curinga (%, *, espaço, aspas...). */
+const EMAIL_OK = /^[a-z0-9._+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
+
+/** Protege os curingas do ilike: % e _ passam a valer só como letra. */
+const semCuringa = (s: string) => s.replace(/[\\%_]/g, (c) => '\\' + c);
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return responde({ erro: 'metodo nao suportado' }, 405);
@@ -60,7 +66,9 @@ Deno.serve(async (req) => {
     admin.from('prompt_tentativas').insert({ ip, chave, ok }).then(() => {}, () => {});
 
   // E-mail que nem parece e-mail: nem gasta consulta.
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+  // Regra estrita: só letras, números e . _ + - antes do @; nada de % ou
+  // outro curinga, que no banco viraria "qualquer e-mail".
+  if (email.length > 254 || !EMAIL_OK.test(email)) {
     await anotar(false);
     return responde({ ok: false, motivo: 'email' });
   }
@@ -90,23 +98,14 @@ Deno.serve(async (req) => {
     return responde({ ok: false, motivo: 'sem_prompt' });
   }
 
-  // ── Caminho 1: é a Lara (ou a equipe dela). Sempre abre.
-  const { data: souAdmin } = await admin
-    .from('imersao_admins')
-    .select('email')
-    .ilike('email', email)
-    .maybeSingle();
+  // (Não existe mais "entrada livre" por e-mail de admin: digitar um e-mail
+  // não prova que a pessoa é dona dele. A Lara abre o prompt pelo banco.)
 
-  if (souAdmin) {
-    await anotar(true);
-    return responde({ ok: true, texto: prompt.texto });
-  }
-
-  // ── Caminho 2: comprou algum dos produtos liberados?
+  // ── Comprou algum dos produtos liberados?
   const liberados: string[] = (prompt.produtos_liberados ?? []).map(arruma).filter(Boolean);
 
   if (liberados.length === 0) {
-    // A Lara ainda não escolheu o produto. Ninguém abre (menos os admins).
+    // A Lara ainda não escolheu o produto. Ninguém abre.
     await anotar(false);
     return responde({ ok: false, motivo: 'nao_encontrei' });
   }
@@ -114,7 +113,9 @@ Deno.serve(async (req) => {
   const { data: compras } = await admin
     .from('kiwify_acessos')
     .select('produto_id, produto_nome')
-    .ilike('email', email)
+    // E-mail exato, sem diferença de maiúscula. Os curingas do ilike (% e _)
+    // e a barra vão protegidos, então "_" e "%" valem só como letra.
+    .ilike('email', semCuringa(email))
     .eq('ativo', true);
 
   // Aceita tanto o id do produto quanto o nome exato, porque é mais
